@@ -58,7 +58,7 @@ function buildSetupData({ device, baseUrl, apiKey }) {
   const webOrigin =
     typeof window !== 'undefined' && window.location?.origin
       ? window.location.origin
-      : 'https://aerodrop.vercel.app';
+      : 'https://your-webapp.example.com';
   const hasRealKey = Boolean(apiKey);
   const resolvedApiKey = apiKey || 'REPLACE_WITH_YOUR_API_KEY';
   const repo = getClientRepo();
@@ -712,13 +712,13 @@ export function DeviceManagerSheet({
                                         </div>
                                         <CopyInfoRow
                                           label={t('iosShortcutUrlLabel')}
-                                          value={`${resolvedServerUrl}/api/devices?format=shortcuts&exclude_type=iphone`}
+                                          value={`${resolvedServerUrl}/api/devices?format=targets&exclude_type=iphone`}
                                           ariaLabel={t('copyShortcutUrlAria')}
                                           isCopied={copiedKey === `sc-url-${device.id}`}
                                           onCopy={() =>
                                             copyValue(
                                               `sc-url-${device.id}`,
-                                              `${resolvedServerUrl}/api/devices?format=shortcuts&exclude_type=iphone`
+                                              `${resolvedServerUrl}/api/devices?format=targets&exclude_type=iphone`
                                             )
                                           }
                                           t={t}

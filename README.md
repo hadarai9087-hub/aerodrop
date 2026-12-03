@@ -6,13 +6,13 @@
   <img alt="AeroDrop" src="docs/assets/logo-light.svg" width="240" />
 </picture>
 
-### Instant, private, Apple-style cross-device file, photo, and link drop — running at $0/month.
+### Instant, private, Apple-style cross-device file, photo, and link drop — self-hosted anywhere.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-0A84FF?style=flat-square)](LICENSE)
-[![Oracle Free Tier](https://img.shields.io/badge/Oracle_Cloud-Always_Free-F80000?style=flat-square&logo=oracle&logoColor=white)](docs/DEPLOYMENT.md)
-[![Vercel Static SPA](https://img.shields.io/badge/Vercel-Static_SPA-000000?style=flat-square&logo=vercel&logoColor=white)](docs/DEPLOYMENT.md)
+[![Any Docker Host](https://img.shields.io/badge/Docker-Any_Linux_Server-2496ED?style=flat-square&logo=docker&logoColor=white)](docs/DEPLOYMENT.md)
+[![Static SPA](https://img.shields.io/badge/Frontend-Static_SPA-000000?style=flat-square&logo=vite&logoColor=white)](docs/DEPLOYMENT.md)
 [![Zero-Disk RAM](https://img.shields.io/badge/Relay_Cache-4GB_tmpfs_RAM-30D158?style=flat-square)](#architecture)
-[![UTF-8 Safe](https://img.shields.io/badge/Filenames-UTF--8_%26_Hebrew_Safe-5856D6?style=flat-square)](#key-features)
+[![UTF-8 Safe](https://img.shields.io/badge/Filenames-UTF--8_%26_Unicode_Safe-5856D6?style=flat-square)](#key-features)
 
 <br />
 
@@ -36,13 +36,13 @@
 
 ## Key Features
 
+- **Self-Hosted Anywhere (Zero Vendor Lock-In)**: Runs via Docker Compose on **any Linux machine** — Home Server, Ubuntu/Debian VPS (Hetzner, DigitalOcean, Linode, Oracle Cloud Free Tier, etc.), Proxmox LXC, or Raspberry Pi. Includes an interactive 60-second setup wizard (`server/setup.sh`).
 - **Zero-Disk RAM Relay (`4 GB tmpfs`)**: Uploaded files live strictly in RAM (`/var/cache/ntfy/attachments`) for up to 12 hours and auto-expire without disk wear, while `user.db`, `cache.db`, and device SQLite metadata persist cleanly on volumes.
-- **Pure Static Vercel Web App (No File Proxying)**: Zero secrets in the frontend bundle and zero serverless bandwidth limits — files stream directly from your browser via `XMLHttpRequest` binary `PUT` to your Oracle proxy with live circular progress, speed telemetry, and instant cancel.
-- **Apple-Inspired Design & iOS PWA**: Subtle Liquid Glass navigation and sheets, automatic Light & Dark mode matching OS preference, Safe Area ergonomics, clipboard paste, and drag-and-drop onto device nodes.
-- **0% Idle CPU Windows Client**: Event-driven async `.NET` WebSocket + persistent Keep-Alive `HttpClient` downloads, `WM_POWERBROADCAST` sleep/Modern Standby recovery, 60s Keepalive Watchdog, `last_message_id` replay, and path-traversal / illegal-character filename sanitization.
-- **Multi-File Windows Quick Picker (`--send`)**: Right-click one or multiple files in Windows Explorer (`Show more options` / `Shift + Right Click` in Windows 11) -> Single-Instance Named Pipe IPC + 200ms debounce collects all files into one Apple-style Quick Picker window.
-- **Dynamic iOS Shortcuts & Background APNs Push**: Fetch target devices dynamically (`GET /api/devices?format=shortcuts&exclude_type=iphone`), send files via `PUT /<topic>?filename=<UTF-8>` and text/links via `POST`, and receive push alerts via official `ntfy` iOS app (`upstream-base-url: https://ntfy.sh`).
-- **Zero Presence Overhead**: No background pings or heartbeats — laptops stay silent at 0% idle CPU and offline messages queue reliably for up to 24 hours.
+- **Pure Static Web App (No File Proxying)**: Deploy `web/` on Vercel, Cloudflare Pages, Netlify, GitHub Pages, or Nginx — zero secrets in the frontend bundle and zero serverless bandwidth limits. Files stream directly from your browser via `XMLHttpRequest` binary `PUT` with live circular progress, speed telemetry, and cancel.
+- **Apple-Inspired Design & iOS PWA**: Subtle Liquid Glass navigation and sheets, Light & Dark mode, English / Hebrew UI, Safe Area ergonomics, clipboard paste, and drag-and-drop onto device nodes.
+- **0% Idle CPU Windows & macOS Clients**: Event-driven async WebSocket/HTTPS listeners, sleep/wake recovery, `last_message_id` replay, Win11 DWM Acrylic Tray popover, and path-traversal / illegal-character filename sanitization.
+- **Multi-File Windows Quick Picker (`--send`)**: Right-click one or multiple files in Windows Explorer (`Show more options` / `Shift + Right Click` in Windows 11) -> Single-Instance Named Pipe IPC + 200ms debounce collects all files into one Quick Picker window.
+- **Dynamic iOS Shortcuts & Background APNs Push**: Fetch target devices dynamically (`GET /api/devices?format=targets&exclude_type=iphone`), send files via `PUT /<topic>?filename=<UTF-8>` and text/links via `POST`, and receive push alerts via the official `ntfy` iOS app (`upstream-base-url: https://ntfy.sh`).
 
 ---
 
@@ -54,23 +54,23 @@
 
 ---
 
-## Security & Free-Tier Matrix
+## Security Matrix
 
-| Layer | Security Control | Free-Tier Design |
+| Layer | Security Control | Design |
 | --- | --- | --- |
-| **Reverse Proxy (Caddy)** | Strips upstream `Access-Control-*`, enforces strict single `CORS_ORIGIN`, rate limits `/api/auth/login` (5/15m per IP) | Runs in Docker on Oracle Always Free |
-| **Relay (`ntfy`)** | `auth-default-access: deny-all`, `drop-*` randomized topics, `X-API-Key` -> `forward_auth` exchange | `4 GB` `tmpfs` RAM attachment cache (no disk fill) |
-| **Auth & Device API** | Salted `scrypt` passcode hash, constant-time `X-API-Key` validation, short/7d JWT minting scoped `ntfy` `tk_...` tokens | Lightweight Fastify + SQLite container |
-| **Web App (`web/`)** | Zero secrets or tokens in bundle; vault passcode unlock required | Pure static Vite + React SPA on Vercel Hobby (`$0`) |
-| **Windows Client (`client/`)** | Local `config.json` (gitignored), traversal & DOS-device sanitization, non-destructive `(1)` duplicate naming | Native PowerShell + `.NET` (0% idle CPU) |
+| **Reverse Proxy (Caddy)** | Strips upstream `Access-Control-*`, enforces strict single `CORS_ORIGIN`, supports automatic Let's Encrypt HTTPS or tunnel forwarding | Included in Docker Compose (`server/`) |
+| **Relay (`ntfy`)** | `auth-default-access: deny-all`, `drop-*` randomized topics, `X-API-Key` -> `forward_auth` exchange | `4 GB` `tmpfs` RAM attachment cache |
+| **Auth & Device API** | Salted `scrypt` passcode hash, constant-time `X-API-Key` validation, 5/15m IP rate limit, scoped `ntfy` `tk_...` tokens | Lightweight Fastify + SQLite container |
+| **Web App (`web/`)** | Zero secrets or tokens in bundle; vault passcode unlock required | Pure static Vite + React SPA |
+| **Desktop Clients (`client/`)** | Local `config.json` (gitignored), traversal & DOS-device sanitization, non-destructive `(1)` duplicate naming | Native PowerShell + `.NET` (Win) / Bash + JXA (Mac) |
 
 ---
 
 ## Quick Start
 
-1. **Deploy Oracle Server & Vercel Web App**: Follow the step-by-step instructions in [**Deployment Guide**](docs/DEPLOYMENT.md).
-2. **Set up iPhone Sharing & Receiving**: Build the dynamic Share Sheet shortcut and `ntfy` push listener via the [**iOS Shortcut Guide**](docs/IOS_SHORTCUT_GUIDE.md).
-3. **Install Windows Client**: Run [`client/Install-AeroDrop.bat`](client/Install-AeroDrop.bat) and configure `%LOCALAPPDATA%\AirDrop-Relay\config.json` from [`config.example.json`](config.example.json).
+1. **One-Command Server Setup (`server/`)**: Run `bash server/setup.sh` on any Linux host with Docker, or follow [**Deployment Guide**](docs/DEPLOYMENT.md).
+2. **Deploy Static Web App (`web/`)**: Host `web/` on Vercel, Cloudflare Pages, or any static host with `VITE_API_BASE_URL` pointing to your server.
+3. **Connect Windows, Mac, or iPhone**: Unlock the Web App -> click **`+ Add Device`** -> copy the ready-to-run Windows PowerShell / Mac Terminal command or follow the [**iOS Shortcut Guide**](docs/IOS_SHORTCUT_GUIDE.md).
 
 ---
 
@@ -78,9 +78,9 @@
 
 ```text
 .
-├── server/                 # Oracle Cloud unified Docker stack (Caddy + Fastify/SQLite API + ntfy tmpfs)
-├── web/                    # Pure static Vite + React + Tailwind + Framer Motion PWA for Vercel
-├── client/                 # Windows background WebSocket receiver, AirDrop banner, & Quick Picker IPC
+├── server/                 # Universal Docker stack (Caddy + Fastify/SQLite API + ntfy tmpfs + setup.sh)
+├── web/                    # Pure static Vite + React + Tailwind + Framer Motion PWA
+├── client/                 # Windows/macOS one-line installers, background receivers, & Quick Picker
 ├── docs/                   # Deployment guide, iOS Shortcut guide, and visual assets
 ├── .env.example            # Server environment template (no secrets)
 ├── config.example.json     # Client config template (no secrets)

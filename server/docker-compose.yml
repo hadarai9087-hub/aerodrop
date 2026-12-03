@@ -15,7 +15,7 @@ services:
     environment:
       - CORS_ORIGIN=${CORS_ORIGIN}
       - MAX_UPLOAD_SIZE=${MAX_UPLOAD_SIZE:-95MB}
-      - TZ=${TZ:-Asia/Jerusalem}
+      - TZ=${TZ:-UTC}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
@@ -32,7 +32,7 @@ services:
     restart: unless-stopped
     entrypoint: ["/bin/sh", "/entrypoint.sh"]
     environment:
-      - TZ=${TZ:-Asia/Jerusalem}
+      - TZ=${TZ:-UTC}
       - NTFY_BASE_URL=${PUBLIC_BASE_URL}
       - NTFY_ATTACHMENT_FILE_SIZE_LIMIT=${NTFY_MAX_UPLOAD_SIZE:-95M}
       - NTFY_INTERNAL_USER=${NTFY_INTERNAL_USER:-aerodrop}
@@ -67,7 +67,7 @@ services:
       - NTFY_INTERNAL_PASSWORD=${NTFY_INTERNAL_PASSWORD}
       - LOGIN_RATE_LIMIT_MAX=${LOGIN_RATE_LIMIT_MAX:-5}
       - LOGIN_RATE_LIMIT_WINDOW_MS=${LOGIN_RATE_LIMIT_WINDOW_MS:-900000}
-      - TZ=${TZ:-Asia/Jerusalem}
+      - TZ=${TZ:-UTC}
     volumes:
       - api_data:/data
     healthcheck:

@@ -1,0 +1,4 @@
+services:
+  proxy:
+    ports:
+      - "${PROXY_BIND_PREFIX:-}${PROXY_HTTPS_PORT:-443}:443"

@@ -1,6 +1,6 @@
 {
   "ServerUrl": "https://drop.example.com",
-  "WebAppUrl": "https://aerodrop.vercel.app",
+  "WebAppUrl": "https://your-webapp.example.com",
   "ApiKey": "replace_with_your_api_key",
   "Topic": "drop-replace_with_device_topic",
   "DeviceName": "Windows PC",

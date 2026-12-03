@@ -19,13 +19,13 @@
   <!-- Left Column: Clients -->
   <rect x="36" y="76" width="236" height="92" rx="14" fill="#1C1F2B" stroke="#2F374B" stroke-width="1.2"/>
   <text x="56" y="106" fill="#F5F5F7" font-family="-apple-system, 'Segoe UI', sans-serif" font-size="14" font-weight="600">iPhone (iOS Shortcuts + ntfy)</text>
-  <text x="56" y="128" fill="#A1A1A6" font-family="-apple-system, 'Segoe UI', sans-serif" font-size="12">GET /api/devices?format=shortcuts</text>
+  <text x="56" y="128" fill="#A1A1A6" font-family="-apple-system, 'Segoe UI', sans-serif" font-size="12">GET /api/devices?format=targets</text>
   <text x="56" y="148" fill="#64D2FF" font-family="ui-monospace, SFMono-Regular, monospace" font-size="11">X-API-Key · PUT ?filename=UTF-8</text>
 
   <rect x="36" y="186" width="236" height="92" rx="14" fill="#1C1F2B" stroke="#2F374B" stroke-width="1.2"/>
-  <text x="56" y="216" fill="#F5F5F7" font-family="-apple-system, 'Segoe UI', sans-serif" font-size="14" font-weight="600">Vercel Static SPA (web/)</text>
+  <text x="56" y="216" fill="#F5F5F7" font-family="-apple-system, 'Segoe UI', sans-serif" font-size="14" font-weight="600">Static Web App SPA (web/)</text>
   <text x="56" y="238" fill="#A1A1A6" font-family="-apple-system, 'Segoe UI', sans-serif" font-size="12">Zero-secret React PWA · Direct XHR</text>
-  <text x="56" y="258" fill="#64D2FF" font-family="ui-monospace, SFMono-Regular, monospace" font-size="11">JWT + Bearer tk_... · Bypasses Vercel</text>
+  <text x="56" y="258" fill="#64D2FF" font-family="ui-monospace, SFMono-Regular, monospace" font-size="11">JWT + Bearer tk_... · Zero Proxying</text>
 
   <rect x="36" y="296" width="236" height="92" rx="14" fill="#1C1F2B" stroke="#2F374B" stroke-width="1.2"/>
   <text x="56" y="326" fill="#F5F5F7" font-family="-apple-system, 'Segoe UI', sans-serif" font-size="14" font-weight="600">Windows Client (client/)</text>
@@ -34,14 +34,14 @@
 
   <!-- Center: Caddy Reverse Proxy -->
   <rect x="348" y="114" width="238" height="236" rx="16" fill="#162133" stroke="#0A84FF" stroke-width="1.5"/>
-  <text x="467" y="146" text-anchor="middle" fill="#64D2FF" font-family="-apple-system, 'Segoe UI', sans-serif" font-size="12" font-weight="600" letter-spacing="0.8">ORACLE CLOUD EDGE</text>
+  <text x="467" y="146" text-anchor="middle" fill="#64D2FF" font-family="-apple-system, 'Segoe UI', sans-serif" font-size="12" font-weight="600" letter-spacing="0.8">SELF-HOSTED DOCKER EDGE</text>
   <text x="467" y="172" text-anchor="middle" fill="#F5F5F7" font-family="-apple-system, 'Segoe UI', sans-serif" font-size="17" font-weight="600">Caddy Reverse Proxy</text>
   <line x1="376" y1="192" x2="558" y2="192" stroke="#283A56" stroke-width="1"/>
   <text x="376" y="218" fill="#D1D5DB" font-family="-apple-system, 'Segoe UI', sans-serif" font-size="12.5">• /api/* → Fastify Registry API</text>
   <text x="376" y="242" fill="#D1D5DB" font-family="-apple-system, 'Segoe UI', sans-serif" font-size="12.5">• /* → ntfy (zero collision drop-*)</text>
   <text x="376" y="266" fill="#D1D5DB" font-family="-apple-system, 'Segoe UI', sans-serif" font-size="12.5">• forward_auth X-API-Key exchange</text>
   <text x="376" y="290" fill="#D1D5DB" font-family="-apple-system, 'Segoe UI', sans-serif" font-size="12.5">• Strips upstream CORS &amp; enforces</text>
-  <text x="386" y="310" fill="#D1D5DB" font-family="-apple-system, 'Segoe UI', sans-serif" font-size="12.5">strict single Vercel origin</text>
+  <text x="386" y="310" fill="#D1D5DB" font-family="-apple-system, 'Segoe UI', sans-serif" font-size="12.5">strict single Web App origin</text>
   <text x="376" y="334" fill="#30D158" font-family="ui-monospace, SFMono-Regular, monospace" font-size="11">Zero-Disk Streaming · 95M–500M</text>
 
   <!-- Right Column: Services -->

@@ -1,4 +1,4 @@
-:80 {
+{$SITE_ADDRESS::80} {
 	request_body {
 		max_size {$MAX_UPLOAD_SIZE:95MB}
 	}
