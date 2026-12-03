@@ -4,6 +4,7 @@ import {
   createDevice,
   deleteDevice,
   getConfiguredBaseUrl,
+  getSavedSelectedDeviceId,
   getSavedSession,
   listDevices,
   loginWithPasscode,
@@ -24,9 +25,14 @@ export default function App() {
   const [checkingSession, setCheckingSession] = useState(() => Boolean(getSavedSession()));
   const [devices, setDevices] = useState([]);
   const [loadingDevices, setLoadingDevices] = useState(false);
-  const [selectedDeviceId, setSelectedDeviceId] = useState('');
+  const [selectedDeviceId, setSelectedDeviceId] = useState(() => getSavedSelectedDeviceId());
   const [devicesSheetOpen, setDevicesSheetOpen] = useState(false);
   const [textSheetState, setTextSheetState] = useState({ open: false, initialText: '' });
+
+  const handleSelectDevice = useCallback((id) => {
+    setSelectedDeviceId(id);
+    saveSelectedDeviceId(id);
+  }, []);
 
   const handleLock = useCallback(() => {
     clearSession();
@@ -36,15 +42,28 @@ export default function App() {
     setTextSheetState({ open: false, initialText: '' });
   }, []);
 
+  useEffect(() => {
+    if (!session) return;
+    if (devices.length === 0) {
+      if (selectedDeviceId) {
+        setSelectedDeviceId('');
+        saveSelectedDeviceId('');
+      }
+      return;
+    }
+    if (!devices.some((d) => d.id === selectedDeviceId)) {
+      const nextId = devices[0].id;
+      setSelectedDeviceId(nextId);
+      saveSelectedDeviceId(nextId);
+    }
+  }, [session, devices, selectedDeviceId]);
+
   const loadDeviceList = useCallback(
     async (url, jwt) => {
       setLoadingDevices(true);
       try {
         const list = await listDevices(url, jwt);
         setDevices(list);
-        if (list.length > 0) {
-          setSelectedDeviceId((prev) => prev || list[0].id);
-        }
       } catch (err) {
         if (err.status === 401) {
           handleLock();
@@ -100,8 +119,8 @@ export default function App() {
   async function handleCreateDevice(payload) {
     const created = await createDevice(baseUrl, session.jwt, payload);
     setDevices((prev) => [...prev, created]);
-    setSelectedDeviceId(created.id);
-    saveSelectedDeviceId(created.id);
+    handleSelectDevice(created.id);
+    return created;
   }
 
   async function handleUpdateDevice(id, payload) {
@@ -148,6 +167,8 @@ export default function App() {
         ntfyAuthHeader={session.ntfyAuthHeader}
         devices={devices}
         loadingDevices={loadingDevices}
+        selectedDeviceId={selectedDeviceId}
+        onSelectDevice={handleSelectDevice}
         onOpenDevices={() => setDevicesSheetOpen(true)}
         onLockVault={handleLock}
         onSessionExpired={handleLock}
@@ -159,6 +180,7 @@ export default function App() {
       <DeviceManagerSheet
         open={devicesSheetOpen}
         onClose={() => setDevicesSheetOpen(false)}
+        baseUrl={baseUrl}
         devices={devices}
         onCreate={handleCreateDevice}
         onUpdate={handleUpdateDevice}
@@ -170,10 +192,7 @@ export default function App() {
         onClose={() => setTextSheetState({ open: false, initialText: '' })}
         devices={devices}
         selectedDeviceId={selectedDeviceId}
-        onSelectDevice={(id) => {
-          setSelectedDeviceId(id);
-          saveSelectedDeviceId(id);
-        }}
+        onSelectDevice={handleSelectDevice}
         initialText={textSheetState.initialText}
         onSend={handleSendText}
       />

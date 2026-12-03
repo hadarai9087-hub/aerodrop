@@ -1,4 +1,4 @@
-# Install-ContextMenu.ps1
+﻿# Install-ContextMenu.ps1
 # Registers "Send with AeroDrop" in Windows Explorer right-click menu (HKCU - no Admin required).
 # Note for Windows 11: classic HKCU shell entries appear under "Show more options" (or Shift + Right Click).
 

@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import {
   AlertCircle,
   Check,
+  ClipboardPaste,
   FileUp,
   Lock,
   MessageSquarePlus,
@@ -15,8 +16,6 @@ import { AeroDropMark, DeviceTypeIcon } from './Icons.jsx';
 import {
   formatBytes,
   formatSpeed,
-  getSavedSelectedDeviceId,
-  saveSelectedDeviceId,
   sendTextOrUrl,
   uploadFileXHR
 } from '../lib/api.js';
@@ -84,37 +83,41 @@ export function DropCanvas({
   ntfyAuthHeader,
   devices,
   loadingDevices,
+  selectedDeviceId,
+  onSelectDevice,
   onOpenDevices,
   onLockVault,
   onSessionExpired,
   onOpenTextComposer
 }) {
-  const [selectedDeviceId, setSelectedDeviceId] = useState(() => getSavedSelectedDeviceId());
   const [transfers, setTransfers] = useState([]);
   const [canvasDragging, setCanvasDragging] = useState(false);
   const [hoveredDeviceId, setHoveredDeviceId] = useState('');
+  const [pasteNotice, setPasteNotice] = useState('');
   const dragDepthRef = useRef(0);
   const fileInputRef = useRef(null);
   const pickerTargetRef = useRef(null);
   const abortMapRef = useRef(new Map());
+  const noticeTimerRef = useRef(null);
 
   useEffect(() => {
-    if (devices.length === 0) {
-      setSelectedDeviceId('');
-      return;
-    }
-    const stillExists = devices.some((d) => d.id === selectedDeviceId);
-    if (!stillExists) {
-      const nextId = devices[0].id;
-      setSelectedDeviceId(nextId);
-      saveSelectedDeviceId(nextId);
-    }
-  }, [devices, selectedDeviceId]);
-
-  const selectDevice = useCallback((id) => {
-    setSelectedDeviceId(id);
-    saveSelectedDeviceId(id);
+    return () => {
+      if (noticeTimerRef.current) clearTimeout(noticeTimerRef.current);
+    };
   }, []);
+
+  const showNotice = useCallback((msg) => {
+    setPasteNotice(msg);
+    if (noticeTimerRef.current) clearTimeout(noticeTimerRef.current);
+    noticeTimerRef.current = setTimeout(() => setPasteNotice(''), 2600);
+  }, []);
+
+  const selectDevice = useCallback(
+    (id) => {
+      onSelectDevice?.(id);
+    },
+    [onSelectDevice]
+  );
 
   const selectedDevice = devices.find((d) => d.id === selectedDeviceId) || devices[0] || null;
 
@@ -133,6 +136,7 @@ export function DropCanvas({
         const transferId = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
         const entry = {
           id: transferId,
+          deviceId: target.id,
           fileName: file.name || `Clipboard_${Date.now()}.png`,
           size: file.size || 0,
           loaded: 0,
@@ -197,6 +201,128 @@ export function DropCanvas({
     [baseUrl, ntfyAuthHeader, selectedDevice, onOpenDevices, onSessionExpired]
   );
 
+  const sendClipboardText = useCallback(
+    async (rawText, explicitDevice = null) => {
+      const trimmed = String(rawText || '').trim();
+      if (!trimmed) {
+        showNotice('Clipboard is empty');
+        return;
+      }
+
+      const target = explicitDevice || selectedDevice;
+      if (!target) {
+        onOpenDevices();
+        return;
+      }
+
+      const singleLine = trimmed.replace(/\s+/g, ' ');
+      const label = singleLine.length > 48 ? `${singleLine.slice(0, 48)}…` : singleLine;
+      const byteSize = new Blob([trimmed]).size;
+      const transferId = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+
+      setTransfers((prev) => [
+        {
+          id: transferId,
+          deviceId: target.id,
+          fileName: label,
+          size: byteSize,
+          loaded: 0,
+          percent: 45,
+          bps: 0,
+          deviceName: target.name,
+          status: 'uploading',
+          error: ''
+        },
+        ...prev
+      ].slice(0, 12));
+
+      try {
+        await sendTextOrUrl({
+          baseUrl,
+          ntfyAuthHeader,
+          topic: target.topic,
+          text: trimmed
+        });
+        setTransfers((prev) =>
+          prev.map((item) =>
+            item.id === transferId
+              ? { ...item, loaded: byteSize, percent: 100, status: 'done' }
+              : item
+          )
+        );
+      } catch (err) {
+        if (err.status === 401 || err.status === 403) {
+          onSessionExpired();
+          return;
+        }
+        setTransfers((prev) =>
+          prev.map((item) =>
+            item.id === transferId
+              ? { ...item, status: 'error', error: err.message || 'Failed to send' }
+              : item
+          )
+        );
+      }
+    },
+    [baseUrl, ntfyAuthHeader, selectedDevice, onOpenDevices, onSessionExpired, showNotice]
+  );
+
+  const handleMobilePaste = useCallback(async () => {
+    if (!selectedDevice) {
+      onOpenDevices();
+      return;
+    }
+
+    try {
+      if (navigator.clipboard?.read) {
+        try {
+          const items = await navigator.clipboard.read();
+          const files = [];
+          for (const item of items) {
+            const fileType = item.types.find((t) => t.startsWith('image/'));
+            if (fileType) {
+              const blob = await item.getType(fileType);
+              const ext = fileType.split('/')[1]?.replace(/[^a-z0-9]/gi, '') || 'png';
+              files.push(new File([blob], `Clipboard_${Date.now()}.${ext}`, { type: fileType }));
+            }
+          }
+          if (files.length > 0) {
+            enqueueFiles(files, selectedDevice);
+            return;
+          }
+          for (const item of items) {
+            const textType = item.types.includes('text/plain')
+              ? 'text/plain'
+              : item.types.includes('text/uri-list')
+                ? 'text/uri-list'
+                : '';
+            if (textType) {
+              const blob = await item.getType(textType);
+              const text = await blob.text();
+              if (text && text.trim()) {
+                await sendClipboardText(text, selectedDevice);
+                return;
+              }
+            }
+          }
+        } catch {
+          // Fall back to readText() below
+        }
+      }
+
+      if (navigator.clipboard?.readText) {
+        const text = await navigator.clipboard.readText();
+        await sendClipboardText(text, selectedDevice);
+        return;
+      }
+
+      onOpenTextComposer('');
+    } catch {
+      // Fallback to text composer when browser clipboard permission is blocked
+      onOpenTextComposer('');
+    }
+  }, [selectedDevice, onOpenDevices, enqueueFiles, sendClipboardText, showNotice, onOpenTextComposer]);
+
   useEffect(() => {
     function handlePaste(e) {
       const tag = document.activeElement?.tagName;
@@ -212,13 +338,13 @@ export function DropCanvas({
       const text = e.clipboardData?.getData('text/plain');
       if (text && text.trim()) {
         e.preventDefault();
-        onOpenTextComposer(text.trim());
+        sendClipboardText(text);
       }
     }
 
     window.addEventListener('paste', handlePaste);
     return () => window.removeEventListener('paste', handlePaste);
-  }, [enqueueFiles, onOpenTextComposer]);
+  }, [enqueueFiles, sendClipboardText]);
 
   function handleCancelTransfer(id) {
     const abortFn = abortMapRef.current.get(id);
@@ -394,6 +520,22 @@ export function DropCanvas({
                 {devices.map((device) => {
                   const isSelected = selectedDevice?.id === device.id;
                   const isDropHovered = hoveredDeviceId === device.id;
+                  const activeUploads = transfers.filter(
+                    (t) => t.deviceId === device.id && t.status === 'uploading'
+                  );
+                  const isUploadingToDevice = activeUploads.length > 0;
+                  const totalDeviceBytes = activeUploads.reduce((sum, t) => sum + (t.size || 0), 0);
+                  const loadedDeviceBytes = activeUploads.reduce((sum, t) => sum + (t.loaded || 0), 0);
+                  const devicePercent = isUploadingToDevice
+                    ? totalDeviceBytes > 0
+                      ? Math.min(100, Math.round((loadedDeviceBytes / totalDeviceBytes) * 100))
+                      : Math.round(
+                          activeUploads.reduce((sum, t) => sum + (t.percent || 0), 0) / activeUploads.length
+                        )
+                    : 0;
+                  const ringRadius = 31;
+                  const ringCircumference = 2 * Math.PI * ringRadius;
+                  const ringOffset = ringCircumference - (devicePercent / 100) * ringCircumference;
 
                   return (
                     <motion.button
@@ -430,23 +572,64 @@ export function DropCanvas({
                       }`}
                       style={{ boxShadow: 'var(--shadow-card)' }}
                     >
-                      <div
-                        className={`w-14 h-14 rounded-full flex items-center justify-center transition-colors ${
-                          isDropHovered || isSelected
-                            ? 'bg-[var(--accent)] text-white'
-                            : 'bg-[var(--bg-secondary)] text-[var(--label-primary)]'
-                        }`}
-                      >
-                        <DeviceTypeIcon type={device.type} className="w-7 h-7" />
+                      <div className="relative w-[68px] h-[68px] flex items-center justify-center">
+                        {isUploadingToDevice && (
+                          <svg
+                            data-testid={`device-progress-${device.id}`}
+                            role="progressbar"
+                            aria-label={`Upload progress to ${device.name}`}
+                            aria-valuemin={0}
+                            aria-valuemax={100}
+                            aria-valuenow={devicePercent}
+                            className="absolute inset-0 w-[68px] h-[68px] -rotate-90 pointer-events-none"
+                            viewBox="0 0 68 68"
+                          >
+                            <circle
+                              cx="34"
+                              cy="34"
+                              r={ringRadius}
+                              fill="none"
+                              stroke="var(--accent-soft)"
+                              strokeWidth="3"
+                            />
+                            <circle
+                              cx="34"
+                              cy="34"
+                              r={ringRadius}
+                              fill="none"
+                              stroke="var(--accent)"
+                              strokeWidth="3"
+                              strokeLinecap="round"
+                              strokeDasharray={ringCircumference}
+                              strokeDashoffset={ringOffset}
+                              style={{ transition: 'stroke-dashoffset 140ms linear' }}
+                            />
+                          </svg>
+                        )}
+                        <div
+                          className={`w-14 h-14 rounded-full flex items-center justify-center transition-colors ${
+                            isDropHovered || isSelected || isUploadingToDevice
+                              ? 'bg-[var(--accent)] text-white'
+                              : 'bg-[var(--bg-secondary)] text-[var(--label-primary)]'
+                          }`}
+                        >
+                          <DeviceTypeIcon type={device.type} className="w-7 h-7" />
+                        </div>
                       </div>
                       <span
                         dir="auto"
-                        className="mt-3.5 w-full font-semibold text-[15px] text-[var(--label-primary)] truncate"
+                        className="mt-3 w-full font-semibold text-[15px] text-[var(--label-primary)] truncate"
                       >
                         {device.name}
                       </span>
-                      <span className="mt-0.5 text-[12px] font-medium text-[var(--label-secondary)]">
-                        {TYPE_LABELS[device.type] || device.type}
+                      <span
+                        className={`mt-0.5 text-[12px] font-medium tabular-nums ${
+                          isUploadingToDevice ? 'text-[var(--accent)]' : 'text-[var(--label-secondary)]'
+                        }`}
+                      >
+                        {isUploadingToDevice
+                          ? `Sending · ${devicePercent}%`
+                          : TYPE_LABELS[device.type] || device.type}
                       </span>
                     </motion.button>
                   );
@@ -530,9 +713,25 @@ export function DropCanvas({
           )}
         </AnimatePresence>
 
+        <AnimatePresence>
+          {pasteNotice && (
+            <motion.div
+              role="status"
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 8 }}
+              transition={{ duration: 0.16 }}
+              className="mx-auto w-fit rounded-full liquid-glass px-4 py-1.5 text-[13px] font-medium text-[var(--label-primary)]"
+              style={{ boxShadow: 'var(--shadow-card)' }}
+            >
+              {pasteNotice}
+            </motion.div>
+          )}
+        </AnimatePresence>
+
         {devices.length > 0 && selectedDevice && (
-          <div className="mx-auto max-w-md rounded-2xl liquid-glass px-3.5 py-2.5 flex items-center justify-between gap-2" style={{ boxShadow: 'var(--shadow-card)' }}>
-            <div className="min-w-0">
+          <div className="mx-auto max-w-xl rounded-2xl liquid-glass px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5" style={{ boxShadow: 'var(--shadow-card)' }}>
+            <div className="min-w-[100px] flex-1">
               <div className="text-[11px] font-medium uppercase tracking-wider text-[var(--label-secondary)]">
                 Target
               </div>
@@ -540,21 +739,31 @@ export function DropCanvas({
                 {selectedDevice.name}
               </div>
             </div>
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={handleMobilePaste}
+                aria-label="Paste from clipboard"
+                className="pressable min-h-[42px] px-3 rounded-xl bg-[var(--bg-secondary)] hover:opacity-90 text-[14px] font-medium text-[var(--label-primary)] flex items-center gap-1.5"
+              >
+                <ClipboardPaste className="w-4 h-4" />
+                <span>Paste</span>
+              </button>
               <button
                 type="button"
                 onClick={() => onOpenTextComposer('')}
-                className="pressable min-h-[42px] px-3.5 rounded-xl bg-[var(--bg-secondary)] text-[14px] font-medium text-[var(--label-primary)]"
+                className="pressable min-h-[42px] px-3 rounded-xl bg-[var(--bg-secondary)] hover:opacity-90 text-[14px] font-medium text-[var(--label-primary)]"
               >
                 Text
               </button>
               <button
                 type="button"
                 onClick={() => openPickerForDevice(selectedDevice)}
-                className="pressable min-h-[42px] px-4 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-[14px] font-semibold flex items-center gap-1.5"
+                className="pressable min-h-[42px] px-3.5 sm:px-4 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-[14px] font-semibold flex items-center gap-1.5"
               >
                 <FileUp className="w-4 h-4" />
-                Send Files
+                <span className="sm:hidden">Files</span>
+                <span className="hidden sm:inline">Send Files</span>
               </button>
             </div>
           </div>

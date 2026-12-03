@@ -25,8 +25,9 @@ if (-not (Test-Path $ConfigPath)) {
 }
 
 $cfg = Get-Content $ConfigPath -Raw -Encoding UTF8 | ConvertFrom-Json
-$serverUrl = ([string]$cfg.ServerUrl).Trim().TrimEnd('/')
-$apiKey    = [string]$cfg.ApiKey
+$serverUrl    = ([string]$cfg.ServerUrl).Trim().TrimEnd('/')
+$apiKey       = [string]$cfg.ApiKey
+$currentTopic = ([string]$cfg.Topic).Trim()
 
 if (-not $serverUrl -or -not $apiKey) {
     [System.Windows.MessageBox]::Show("ServerUrl and ApiKey must be configured in:`n$ConfigPath", "AeroDrop", [System.Windows.MessageBoxButton]::OK, [System.Windows.MessageBoxImage]::Warning) | Out-Null
@@ -506,10 +507,25 @@ $window.Add_Loaded({
 
         try {
             $parsed = $ft.Result | ConvertFrom-Json
-            $list = if ($parsed.devices) { @($parsed.devices) } else { @($parsed) }
+            $rawList = @()
+            if ($null -ne $parsed -and $parsed.PSObject.Properties['devices']) {
+                if ($null -ne $parsed.devices) { $rawList = @($parsed.devices) }
+            } elseif ($null -ne $parsed) {
+                $rawList = @($parsed)
+            }
+            $list = @(
+                $rawList | Where-Object {
+                    $topicVal = ([string]$_.topic).Trim()
+                    -not $currentTopic -or $topicVal -ne $currentTopic
+                }
+            )
             $script:devices = $list
             if ($list.Count -eq 0) {
-                $script:ui.ErrorText.Text = "No devices registered yet. Add a device in the AeroDrop Web App."
+                $script:ui.ErrorText.Text = if ($rawList.Count -gt 0) {
+                    "No other target devices registered. Add another device in the AeroDrop Web App."
+                } else {
+                    "No devices registered yet. Add a device in the AeroDrop Web App."
+                }
                 $script:ui.ErrorText.Visibility = [System.Windows.Visibility]::Visible
                 return
             }
@@ -557,7 +573,14 @@ $window.Add_Loaded({
                 $nameBlock.Text = $dev.name; $nameBlock.FontSize = 14; $nameBlock.FontWeight = [System.Windows.FontWeights]::SemiBold
                 $nameBlock.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString($textPrimary)
                 $typeBlock = New-Object System.Windows.Controls.TextBlock
-                $typeBlock.Text = ($dev.type.Substring(0,1).ToUpper() + $dev.type.Substring(1))
+                $typeStr = [string]$dev.type
+                $typeBlock.Text = if ($typeStr.Length -gt 1) {
+                    $typeStr.Substring(0,1).ToUpper() + $typeStr.Substring(1)
+                } elseif ($typeStr.Length -eq 1) {
+                    $typeStr.ToUpper()
+                } else {
+                    "Device"
+                }
                 $typeBlock.FontSize = 11.5
                 $typeBlock.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString($textSecond)
                 $txtStack.Children.Add($nameBlock) | Out-Null

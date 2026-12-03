@@ -1,4 +1,4 @@
-# Uninstall-ContextMenu.ps1
+﻿# Uninstall-ContextMenu.ps1
 # Cleanly removes the "Send with AeroDrop" Windows Explorer context menu registry key.
 
 $RegBase = "HKCU:\Software\Classes\*\shell\AeroDropSend"

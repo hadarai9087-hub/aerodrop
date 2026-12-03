@@ -1,11 +1,12 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Check, Copy, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { Check, Copy, Pencil, Plus, Settings2, Trash2, X } from 'lucide-react';
 import { DEVICE_TYPE_OPTIONS, DeviceTypeIcon } from './Icons.jsx';
 
 export function DeviceManagerSheet({
   open,
   onClose,
+  baseUrl,
   devices,
   onCreate,
   onUpdate,
@@ -19,15 +20,25 @@ export function DeviceManagerSheet({
   const [editName, setEditName] = useState('');
   const [editType, setEditType] = useState('windows');
   const [confirmDeleteId, setConfirmDeleteId] = useState('');
-  const [copiedId, setCopiedId] = useState('');
+  const [setupDeviceId, setSetupDeviceId] = useState('');
+  const [setupTab, setSetupTab] = useState('windows');
+  const [copiedKey, setCopiedKey] = useState('');
+  const copyTimerRef = useRef(null);
 
   useEffect(() => {
     if (!open) {
       setEditingId('');
       setConfirmDeleteId('');
+      setSetupDeviceId('');
       setError('');
     }
   }, [open]);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     if (!open) return;
@@ -37,6 +48,42 @@ export function DeviceManagerSheet({
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [open, onClose]);
+
+  function openSetupCard(device) {
+    setEditingId('');
+    setConfirmDeleteId('');
+    setSetupDeviceId(device.id);
+    setSetupTab(device.type === 'iphone' || device.type === 'ipad' ? 'ntfy' : 'windows');
+  }
+
+  function toggleSetupCard(device) {
+    if (setupDeviceId === device.id) {
+      setSetupDeviceId('');
+    } else {
+      openSetupCard(device);
+    }
+  }
+
+  function buildConfigJson(device) {
+    const webOrigin =
+      typeof window !== 'undefined' && window.location?.origin
+        ? window.location.origin
+        : 'https://aerodrop.vercel.app';
+    return JSON.stringify(
+      {
+        ServerUrl: baseUrl || 'https://drop.example.com',
+        WebAppUrl: webOrigin,
+        ApiKey: 'REPLACE_WITH_YOUR_API_KEY',
+        Topic: device.topic,
+        DeviceName: device.name,
+        SaveDirectory: '',
+        AskEveryTime: false,
+        AutoCopyText: false
+      },
+      null,
+      2
+    );
+  }
 
   async function handleAdd(e) {
     e.preventDefault();
@@ -48,8 +95,11 @@ export function DeviceManagerSheet({
     setError('');
     setBusy(true);
     try {
-      await onCreate({ name: clean, type });
+      const created = await onCreate({ name: clean, type });
       setName('');
+      if (created?.id) {
+        openSetupCard(created);
+      }
     } catch (err) {
       setError(err.message || 'Could not add device.');
     } finally {
@@ -59,6 +109,7 @@ export function DeviceManagerSheet({
 
   function startEdit(device) {
     setConfirmDeleteId('');
+    setSetupDeviceId('');
     setEditingId(device.id);
     setEditName(device.name);
     setEditType(device.type);
@@ -89,6 +140,7 @@ export function DeviceManagerSheet({
     try {
       await onDelete(id);
       setConfirmDeleteId('');
+      if (setupDeviceId === id) setSetupDeviceId('');
     } catch (err) {
       setError(err.message || 'Could not delete device.');
     } finally {
@@ -96,13 +148,37 @@ export function DeviceManagerSheet({
     }
   }
 
-  async function copyTopic(device) {
+  async function copyValue(key, value) {
+    let copied = false;
     try {
-      await navigator.clipboard.writeText(device.topic);
-      setCopiedId(device.id);
-      setTimeout(() => setCopiedId(''), 1500);
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(value);
+        copied = true;
+      }
     } catch {
-      // Ignore clipboard failure in restricted contexts
+      copied = false;
+    }
+
+    if (!copied) {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = value;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        copied = document.execCommand('copy');
+        document.body.removeChild(ta);
+      } catch {
+        copied = false;
+      }
+    }
+
+    if (copied) {
+      setCopiedKey(key);
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = setTimeout(() => setCopiedKey(''), 1500);
     }
   }
 
@@ -211,6 +287,9 @@ export function DeviceManagerSheet({
                   devices.map((device) => {
                     const isEditing = editingId === device.id;
                     const isDeleting = confirmDeleteId === device.id;
+                    const isSetupOpen = setupDeviceId === device.id;
+                    const resolvedServerUrl = baseUrl || 'https://drop.example.com';
+                    const configJson = isSetupOpen ? buildConfigJson(device) : '';
 
                     return (
                       <div key={device.id} className="p-3.5 bg-[var(--bg-elevated)]">
@@ -259,71 +338,264 @@ export function DeviceManagerSheet({
                             </div>
                           </div>
                         ) : (
-                          <div className="flex items-center justify-between gap-3">
-                            <div className="flex items-center gap-3 min-w-0">
-                              <div className="w-10 h-10 rounded-xl bg-[var(--bg-secondary)] text-[var(--label-primary)] flex items-center justify-center shrink-0">
-                                <DeviceTypeIcon type={device.type} className="w-5 h-5" />
-                              </div>
-                              <div className="min-w-0">
-                                <div dir="auto" className="font-medium text-[15px] text-[var(--label-primary)] truncate">
-                                  {device.name}
+                          <div>
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="flex items-center gap-3 min-w-0">
+                                <div className="w-10 h-10 rounded-xl bg-[var(--bg-secondary)] text-[var(--label-primary)] flex items-center justify-center shrink-0">
+                                  <DeviceTypeIcon type={device.type} className="w-5 h-5" />
                                 </div>
-                                <div className="flex items-center gap-2 mt-0.5">
+                                <div className="min-w-0">
+                                  <div dir="auto" className="font-medium text-[15px] text-[var(--label-primary)] truncate">
+                                    {device.name}
+                                  </div>
+                                  <div className="flex items-center gap-2 mt-0.5">
+                                    <button
+                                      type="button"
+                                      onClick={() => copyValue(`topic-${device.id}`, device.topic)}
+                                      title="Copy topic ID"
+                                      className="inline-flex items-center gap-1 text-[12px] font-mono text-[var(--label-secondary)] hover:text-[var(--accent)] truncate max-w-full"
+                                    >
+                                      <span className="truncate">{device.topic}</span>
+                                      {copiedKey === `topic-${device.id}` ? (
+                                        <Check className="w-3.5 h-3.5 text-[var(--success)] shrink-0" />
+                                      ) : (
+                                        <Copy className="w-3 h-3 shrink-0" />
+                                      )}
+                                    </button>
+                                  </div>
+                                </div>
+                              </div>
+
+                              {isDeleting ? (
+                                <div className="flex items-center gap-1.5 shrink-0">
                                   <button
                                     type="button"
-                                    onClick={() => copyTopic(device)}
-                                    title="Copy topic ID"
-                                    className="inline-flex items-center gap-1 text-[12px] font-mono text-[var(--label-secondary)] hover:text-[var(--accent)]"
+                                    onClick={() => setConfirmDeleteId('')}
+                                    className="pressable min-h-[36px] px-2.5 rounded-lg bg-[var(--bg-secondary)] text-[13px] font-medium"
                                   >
-                                    <span>{device.topic}</span>
-                                    {copiedId === device.id ? (
-                                      <Check className="w-3.5 h-3.5 text-[var(--success)]" />
-                                    ) : (
-                                      <Copy className="w-3 h-3" />
-                                    )}
+                                    Cancel
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={busy}
+                                    onClick={() => handleDelete(device.id)}
+                                    className="pressable min-h-[36px] px-3 rounded-lg bg-[var(--danger)] text-white text-[13px] font-semibold"
+                                  >
+                                    Remove
                                   </button>
                                 </div>
-                              </div>
+                              ) : (
+                                <div className="flex items-center gap-1 shrink-0">
+                                  <button
+                                    type="button"
+                                    onClick={() => toggleSetupCard(device)}
+                                    aria-expanded={isSetupOpen}
+                                    aria-label={`Setup ${device.name}`}
+                                    title="Quick Setup Card"
+                                    className={`pressable min-h-[38px] px-2.5 rounded-lg flex items-center gap-1 text-[12px] font-medium ${
+                                      isSetupOpen
+                                        ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
+                                        : 'text-[var(--label-secondary)] hover:bg-[var(--bg-secondary)] hover:text-[var(--label-primary)]'
+                                    }`}
+                                  >
+                                    <Settings2 className="w-3.5 h-3.5" />
+                                    <span>Setup</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => startEdit(device)}
+                                    aria-label={`Edit ${device.name}`}
+                                    className="pressable w-10 h-10 rounded-lg flex items-center justify-center text-[var(--label-secondary)] hover:bg-[var(--bg-secondary)] hover:text-[var(--label-primary)]"
+                                  >
+                                    <Pencil className="w-4 h-4" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setConfirmDeleteId(device.id)}
+                                    aria-label={`Delete ${device.name}`}
+                                    className="pressable w-10 h-10 rounded-lg flex items-center justify-center text-[var(--label-secondary)] hover:bg-[var(--danger-soft)] hover:text-[var(--danger)]"
+                                  >
+                                    <Trash2 className="w-4 h-4" />
+                                  </button>
+                                </div>
+                              )}
                             </div>
 
-                            {isDeleting ? (
-                              <div className="flex items-center gap-1.5 shrink-0">
-                                <button
-                                  type="button"
-                                  onClick={() => setConfirmDeleteId('')}
-                                  className="pressable min-h-[36px] px-2.5 rounded-lg bg-[var(--bg-secondary)] text-[13px] font-medium"
+                            <AnimatePresence initial={false}>
+                              {isSetupOpen && (
+                                <motion.div
+                                  initial={{ opacity: 0, y: -4 }}
+                                  animate={{ opacity: 1, y: 0 }}
+                                  exit={{ opacity: 0, y: -4 }}
+                                  transition={{ duration: 0.16 }}
+                                  className="mt-3 rounded-xl bg-[var(--bg-secondary)] border border-[var(--hairline)] p-3.5 space-y-3"
+                                  data-testid={`setup-card-${device.id}`}
                                 >
-                                  Cancel
-                                </button>
-                                <button
-                                  type="button"
-                                  disabled={busy}
-                                  onClick={() => handleDelete(device.id)}
-                                  className="pressable min-h-[36px] px-3 rounded-lg bg-[var(--danger)] text-white text-[13px] font-semibold"
-                                >
-                                  Remove
-                                </button>
-                              </div>
-                            ) : (
-                              <div className="flex items-center gap-1 shrink-0">
-                                <button
-                                  type="button"
-                                  onClick={() => startEdit(device)}
-                                  aria-label={`Edit ${device.name}`}
-                                  className="pressable w-10 h-10 rounded-lg flex items-center justify-center text-[var(--label-secondary)] hover:bg-[var(--bg-secondary)] hover:text-[var(--label-primary)]"
-                                >
-                                  <Pencil className="w-4 h-4" />
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => setConfirmDeleteId(device.id)}
-                                  aria-label={`Delete ${device.name}`}
-                                  className="pressable w-10 h-10 rounded-lg flex items-center justify-center text-[var(--label-secondary)] hover:bg-[var(--danger-soft)] hover:text-[var(--danger)]"
-                                >
-                                  <Trash2 className="w-4 h-4" />
-                                </button>
-                              </div>
-                            )}
+                                  <div className="flex flex-wrap items-center justify-between gap-2">
+                                    <div
+                                      role="tablist"
+                                      aria-label="Client setup format"
+                                      className="inline-flex rounded-lg bg-[var(--bg-elevated)] p-0.5 border border-[var(--hairline)]"
+                                    >
+                                      <button
+                                        type="button"
+                                        role="tab"
+                                        aria-selected={setupTab === 'windows'}
+                                        onClick={() => setSetupTab('windows')}
+                                        className={`min-h-[32px] px-2.5 rounded-md text-[12px] font-medium transition-colors ${
+                                          setupTab === 'windows'
+                                            ? 'bg-[var(--accent)] text-white'
+                                            : 'text-[var(--label-secondary)] hover:text-[var(--label-primary)]'
+                                        }`}
+                                      >
+                                        config.json
+                                      </button>
+                                      <button
+                                        type="button"
+                                        role="tab"
+                                        aria-selected={setupTab === 'ntfy'}
+                                        onClick={() => setSetupTab('ntfy')}
+                                        className={`min-h-[32px] px-2.5 rounded-md text-[12px] font-medium transition-colors ${
+                                          setupTab === 'ntfy'
+                                            ? 'bg-[var(--accent)] text-white'
+                                            : 'text-[var(--label-secondary)] hover:text-[var(--label-primary)]'
+                                        }`}
+                                      >
+                                        ntfy iOS App
+                                      </button>
+                                    </div>
+
+                                    <button
+                                      type="button"
+                                      onClick={() => setSetupDeviceId('')}
+                                      className="text-[12px] font-medium text-[var(--label-secondary)] hover:text-[var(--label-primary)] px-2 py-1"
+                                    >
+                                      Hide
+                                    </button>
+                                  </div>
+
+                                  {setupTab === 'windows' ? (
+                                    <div className="space-y-2.5">
+                                      <pre className="rounded-lg bg-[var(--bg-elevated)] border border-[var(--hairline)] p-2.5 text-[11.5px] leading-relaxed font-mono text-[var(--label-primary)] overflow-x-auto select-all">
+                                        {configJson}
+                                      </pre>
+                                      <div className="flex flex-wrap items-center justify-between gap-2">
+                                        <span className="text-[11.5px] text-[var(--label-secondary)]">
+                                          Save to <code className="font-mono">%LOCALAPPDATA%\AirDrop-Relay\config.json</code> &amp; fill <code className="font-mono">ApiKey</code>.
+                                        </span>
+                                        <button
+                                          type="button"
+                                          onClick={() => copyValue(`config-${device.id}`, configJson)}
+                                          className="pressable min-h-[36px] px-3 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-[12px] font-semibold inline-flex items-center gap-1.5 shrink-0"
+                                        >
+                                          {copiedKey === `config-${device.id}` ? (
+                                            <>
+                                              <Check className="w-3.5 h-3.5" />
+                                              Copied config.json
+                                            </>
+                                          ) : (
+                                            <>
+                                              <Copy className="w-3.5 h-3.5" />
+                                              Copy config.json
+                                            </>
+                                          )}
+                                        </button>
+                                      </div>
+                                    </div>
+                                  ) : (
+                                    <div className="space-y-2.5">
+                                      <div className="space-y-1.5">
+                                        <div className="flex items-center justify-between gap-2 rounded-lg bg-[var(--bg-elevated)] border border-[var(--hairline)] px-2.5 py-2">
+                                          <div className="min-w-0">
+                                            <div className="text-[10.5px] font-semibold uppercase tracking-wider text-[var(--label-secondary)]">
+                                              Server URL
+                                            </div>
+                                            <div className="text-[12px] font-mono text-[var(--label-primary)] truncate">
+                                              {resolvedServerUrl}
+                                            </div>
+                                          </div>
+                                          <button
+                                            type="button"
+                                            onClick={() => copyValue(`server-${device.id}`, resolvedServerUrl)}
+                                            aria-label="Copy Server URL"
+                                            className="pressable min-h-[32px] px-2.5 rounded-md bg-[var(--bg-secondary)] text-[12px] font-medium text-[var(--label-primary)] inline-flex items-center gap-1 shrink-0"
+                                          >
+                                            {copiedKey === `server-${device.id}` ? (
+                                              <>
+                                                <Check className="w-3.5 h-3.5 text-[var(--success)]" />
+                                                Copied
+                                              </>
+                                            ) : (
+                                              <>
+                                                <Copy className="w-3 h-3" />
+                                                Copy
+                                              </>
+                                            )}
+                                          </button>
+                                        </div>
+
+                                        <div className="flex items-center justify-between gap-2 rounded-lg bg-[var(--bg-elevated)] border border-[var(--hairline)] px-2.5 py-2">
+                                          <div className="min-w-0">
+                                            <div className="text-[10.5px] font-semibold uppercase tracking-wider text-[var(--label-secondary)]">
+                                              Topic
+                                            </div>
+                                            <div className="text-[12px] font-mono text-[var(--label-primary)] truncate">
+                                              {device.topic}
+                                            </div>
+                                          </div>
+                                          <button
+                                            type="button"
+                                            onClick={() => copyValue(`ntfy-topic-${device.id}`, device.topic)}
+                                            aria-label="Copy ntfy Topic"
+                                            className="pressable min-h-[32px] px-2.5 rounded-md bg-[var(--bg-secondary)] text-[12px] font-medium text-[var(--label-primary)] inline-flex items-center gap-1 shrink-0"
+                                          >
+                                            {copiedKey === `ntfy-topic-${device.id}` ? (
+                                              <>
+                                                <Check className="w-3.5 h-3.5 text-[var(--success)]" />
+                                                Copied
+                                              </>
+                                            ) : (
+                                              <>
+                                                <Copy className="w-3 h-3" />
+                                                Copy
+                                              </>
+                                            )}
+                                          </button>
+                                        </div>
+                                      </div>
+
+                                      <div className="flex flex-wrap items-center justify-between gap-2">
+                                        <p className="text-[11.5px] text-[var(--label-secondary)] leading-snug">
+                                          In <strong>ntfy iOS</strong>: set Default server, sign in under Users, and subscribe (<code className="font-mono">+</code>) to Topic.
+                                        </p>
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            copyValue(
+                                              `ios-all-${device.id}`,
+                                              `Server: ${resolvedServerUrl}\nTopic: ${device.topic}`
+                                            )
+                                          }
+                                          className="pressable min-h-[34px] px-3 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-[12px] font-semibold inline-flex items-center gap-1.5 shrink-0"
+                                        >
+                                          {copiedKey === `ios-all-${device.id}` ? (
+                                            <>
+                                              <Check className="w-3.5 h-3.5" />
+                                              Copied Setup
+                                            </>
+                                          ) : (
+                                            <>
+                                              <Copy className="w-3.5 h-3.5" />
+                                              Copy Details
+                                            </>
+                                          )}
+                                        </button>
+                                      </div>
+                                    </div>
+                                  )}
+                                </motion.div>
+                              )}
+                            </AnimatePresence>
                           </div>
                         )}
                       </div>
