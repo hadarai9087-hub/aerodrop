@@ -1,0 +1,15 @@
+{
+  "name": "aerodrop-api",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node src/index.js",
+    "test": "node --test test/api.test.js",
+    "hash-passcode": "node scripts/hash-passcode.js"
+  },
+  "dependencies": {
+    "better-sqlite3": "^11.7.0",
+    "fastify": "^4.29.1"
+  }
+}

@@ -1,0 +1,64 @@
+:80 {
+	request_body {
+		max_size {$MAX_UPLOAD_SIZE:95MB}
+	}
+
+	@cors_allowed header Origin {$CORS_ORIGIN}
+
+	@preflight {
+		method OPTIONS
+		header Origin {$CORS_ORIGIN}
+	}
+	handle @preflight {
+		header Access-Control-Allow-Origin "{$CORS_ORIGIN}"
+		header Access-Control-Allow-Methods "GET, POST, PUT, PATCH, DELETE, OPTIONS"
+		header Access-Control-Allow-Headers "Authorization, X-API-Key, Content-Type, Filename, Title, Priority, Tags"
+		header Access-Control-Max-Age "86400"
+		header Vary "Origin"
+		respond "" 204
+	}
+
+	@preflight_denied method OPTIONS
+	handle @preflight_denied {
+		header Vary "Origin"
+		respond "" 403
+	}
+
+	header @cors_allowed {
+		defer
+		Access-Control-Allow-Origin "{$CORS_ORIGIN}"
+		Access-Control-Allow-Methods "GET, POST, PUT, PATCH, DELETE, OPTIONS"
+		Access-Control-Allow-Headers "Authorization, X-API-Key, Content-Type, Filename, Title, Priority, Tags"
+		Access-Control-Max-Age "86400"
+		Vary "Origin"
+	}
+
+	handle /api/* {
+		reverse_proxy api:3000 {
+			header_down -Access-Control-Allow-Origin
+			header_down -Access-Control-Allow-Methods
+			header_down -Access-Control-Allow-Headers
+			header_down -Access-Control-Expose-Headers
+			header_down -Access-Control-Allow-Credentials
+			header_down -Access-Control-Max-Age
+		}
+	}
+
+	handle {
+		@has_api_key header X-API-Key *
+		forward_auth @has_api_key api:3000 {
+			uri /api/internal/ntfy-auth
+			copy_headers Authorization
+		}
+
+		reverse_proxy ntfy:80 {
+			flush_interval -1
+			header_down -Access-Control-Allow-Origin
+			header_down -Access-Control-Allow-Methods
+			header_down -Access-Control-Allow-Headers
+			header_down -Access-Control-Expose-Headers
+			header_down -Access-Control-Allow-Credentials
+			header_down -Access-Control-Max-Age
+		}
+	}
+}

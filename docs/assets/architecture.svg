@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 440" width="960" height="440" fill="none">
+  <defs>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="960" y2="440" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0D0F14"/>
+      <stop offset="100%" stop-color="#141822"/>
+    </linearGradient>
+    <marker id="arrowBlue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#0A84FF"/>
+    </marker>
+    <marker id="arrowGreen" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#30D158"/>
+    </marker>
+  </defs>
+
+  <rect width="960" height="440" rx="20" fill="url(#bgGrad)" stroke="#2A3040" stroke-width="1.5"/>
+
+  <text x="480" y="42" text-anchor="middle" fill="#F5F5F7" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', sans-serif" font-size="18" font-weight="600" letter-spacing="-0.3">Zero-Disk Cross-Device Architecture ($0/month Free Tier)</text>
+
+  <!-- Left Column: Clients -->
+  <rect x="36" y="76" width="236" height="92" rx="14" fill="#1C1F2B" stroke="#2F374B" stroke-width="1.2"/>
+  <text x="56" y="106" fill="#F5F5F7" font-family="-apple-system, 'Segoe UI', sans-serif" font-size="14" font-weight="600">iPhone (iOS Shortcuts + ntfy)</text>
+  <text x="56" y="128" fill="#A1A1A6" font-family="-apple-system, 'Segoe UI', sans-serif" font-size="12">GET /api/devices?format=shortcuts</text>
+  <text x="56" y="148" fill="#64D2FF" font-family="ui-monospace, SFMono-Regular, monospace" font-size="11">X-API-Key · PUT ?filename=UTF-8</text>
+
+  <rect x="36" y="186" width="236" height="92" rx="14" fill="#1C1F2B" stroke="#2F374B" stroke-width="1.2"/>
+  <text x="56" y="216" fill="#F5F5F7" font-family="-apple-system, 'Segoe UI', sans-serif" font-size="14" font-weight="600">Vercel Static SPA (web/)</text>
+  <text x="56" y="238" fill="#A1A1A6" font-family="-apple-system, 'Segoe UI', sans-serif" font-size="12">Zero-secret React PWA · Direct XHR</text>
+  <text x="56" y="258" fill="#64D2FF" font-family="ui-monospace, SFMono-Regular, monospace" font-size="11">JWT + Bearer tk_... · Bypasses Vercel</text>
+
+  <rect x="36" y="296" width="236" height="92" rx="14" fill="#1C1F2B" stroke="#2F374B" stroke-width="1.2"/>
+  <text x="56" y="326" fill="#F5F5F7" font-family="-apple-system, 'Segoe UI', sans-serif" font-size="14" font-weight="600">Windows Client (client/)</text>
+  <text x="56" y="348" fill="#A1A1A6" font-family="-apple-system, 'Segoe UI', sans-serif" font-size="12">0% Idle WS + Quick Picker IPC</text>
+  <text x="56" y="368" fill="#64D2FF" font-family="ui-monospace, SFMono-Regular, monospace" font-size="11">Keep-Alive · WM_POWERBROADCAST</text>
+
+  <!-- Center: Caddy Reverse Proxy -->
+  <rect x="348" y="114" width="238" height="236" rx="16" fill="#162133" stroke="#0A84FF" stroke-width="1.5"/>
+  <text x="467" y="146" text-anchor="middle" fill="#64D2FF" font-family="-apple-system, 'Segoe UI', sans-serif" font-size="12" font-weight="600" letter-spacing="0.8">ORACLE CLOUD EDGE</text>
+  <text x="467" y="172" text-anchor="middle" fill="#F5F5F7" font-family="-apple-system, 'Segoe UI', sans-serif" font-size="17" font-weight="600">Caddy Reverse Proxy</text>
+  <line x1="376" y1="192" x2="558" y2="192" stroke="#283A56" stroke-width="1"/>
+  <text x="376" y="218" fill="#D1D5DB" font-family="-apple-system, 'Segoe UI', sans-serif" font-size="12.5">• /api/* → Fastify Registry API</text>
+  <text x="376" y="242" fill="#D1D5DB" font-family="-apple-system, 'Segoe UI', sans-serif" font-size="12.5">• /* → ntfy (zero collision drop-*)</text>
+  <text x="376" y="266" fill="#D1D5DB" font-family="-apple-system, 'Segoe UI', sans-serif" font-size="12.5">• forward_auth X-API-Key exchange</text>
+  <text x="376" y="290" fill="#D1D5DB" font-family="-apple-system, 'Segoe UI', sans-serif" font-size="12.5">• Strips upstream CORS &amp; enforces</text>
+  <text x="386" y="310" fill="#D1D5DB" font-family="-apple-system, 'Segoe UI', sans-serif" font-size="12.5">strict single Vercel origin</text>
+  <text x="376" y="334" fill="#30D158" font-family="ui-monospace, SFMono-Regular, monospace" font-size="11">Zero-Disk Streaming · 95M–500M</text>
+
+  <!-- Right Column: Services -->
+  <rect x="662" y="84" width="262" height="122" rx="14" fill="#1C1F2B" stroke="#2F374B" stroke-width="1.2"/>
+  <text x="684" y="114" fill="#F5F5F7" font-family="-apple-system, 'Segoe UI', sans-serif" font-size="15" font-weight="600">Auth &amp; Device Registry API</text>
+  <text x="684" y="138" fill="#A1A1A6" font-family="-apple-system, 'Segoe UI', sans-serif" font-size="12">Fastify + SQLite (Persistent Volume)</text>
+  <text x="684" y="160" fill="#A1A1A6" font-family="-apple-system, 'Segoe UI', sans-serif" font-size="12">• Scrypt Passcode + 5/15m Rate Limit</text>
+  <text x="684" y="182" fill="#30D158" font-family="ui-monospace, SFMono-Regular, monospace" font-size="11">Mints scoped ntfy tk_... tokens</text>
+
+  <rect x="662" y="232" width="262" height="148" rx="14" fill="#1C1F2B" stroke="#30D158" stroke-width="1.4"/>
+  <text x="684" y="262" fill="#F5F5F7" font-family="-apple-system, 'Segoe UI', sans-serif" font-size="15" font-weight="600">ntfy Relay Engine</text>
+  <text x="684" y="286" fill="#30D158" font-family="ui-monospace, SFMono-Regular, monospace" font-size="11.5">4 GB tmpfs RAM Attachments (12h)</text>
+  <text x="684" y="308" fill="#A1A1A6" font-family="-apple-system, 'Segoe UI', sans-serif" font-size="12">• auth-default-access: deny-all</text>
+  <text x="684" y="330" fill="#A1A1A6" font-family="-apple-system, 'Segoe UI', sans-serif" font-size="12">• user.db &amp; cache.db (24h) on Volume</text>
+  <text x="684" y="352" fill="#A1A1A6" font-family="-apple-system, 'Segoe UI', sans-serif" font-size="12">• APNs wakeup via ntfy.sh upstream</text>
+
+  <!-- Connectors -->
+  <path d="M 272 122 L 344 190" stroke="#0A84FF" stroke-width="2" marker-end="url(#arrowBlue)"/>
+  <path d="M 272 232 L 344 232" stroke="#0A84FF" stroke-width="2" marker-end="url(#arrowBlue)"/>
+  <path d="M 272 342 L 344 274" stroke="#0A84FF" stroke-width="2" marker-end="url(#arrowBlue)"/>
+
+  <path d="M 586 190 L 658 145" stroke="#30D158" stroke-width="2" marker-end="url(#arrowGreen)"/>
+  <path d="M 586 270 L 658 306" stroke="#30D158" stroke-width="2" marker-end="url(#arrowGreen)"/>
+</svg>

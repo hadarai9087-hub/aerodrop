@@ -1,0 +1,20 @@
+# AeroDrop ntfy Server Configuration
+# Dynamic values (base-url, attachment-file-size-limit) are injected via env vars in docker-compose.yml.
+
+behind-proxy: true
+auth-file: "/var/lib/ntfy/user.db"
+auth-default-access: "deny-all"
+
+cache-file: "/var/cache/ntfy/cache.db"
+cache-duration: "24h"
+
+attachment-cache-dir: "/var/cache/ntfy/attachments"
+attachment-expiry-duration: "12h"
+attachment-total-size-limit: "4G"
+
+# Enables background iOS push notifications via Apple APNs relay
+upstream-base-url: "https://ntfy.sh"
+
+enable-login: true
+enable-signup: false
+enable-metrics: false

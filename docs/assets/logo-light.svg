@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 72" width="280" height="72" fill="none">
+  <defs>
+    <linearGradient id="aeroGradLight" x1="6" y1="8" x2="62" y2="64" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0A84FF"/>
+      <stop offset="100%" stop-color="#0055D4"/>
+    </linearGradient>
+  </defs>
+  <rect x="6" y="8" width="56" height="56" rx="14" fill="url(#aeroGradLight)"/>
+  <circle cx="34" cy="43" r="2.8" fill="#FFFFFF"/>
+  <path d="M27.3 38.5a9.4 9.4 0 0 1 13.4 0" stroke="#FFFFFF" stroke-width="2.8" stroke-linecap="round"/>
+  <path d="M22.1 33.2a16.8 16.8 0 0 1 23.8 0" stroke="#FFFFFF" stroke-width="2.8" stroke-linecap="round"/>
+  <path d="M16.9 28a24.2 24.2 0 0 1 34.2 0" stroke="#FFFFFF" stroke-width="2.8" stroke-linecap="round" stroke-opacity="0.82"/>
+  <text x="78" y="45" fill="#1D1D1F" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', system-ui, sans-serif" font-size="30" font-weight="600" letter-spacing="-0.6">AeroDrop</text>
+</svg>
