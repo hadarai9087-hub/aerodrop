@@ -142,6 +142,17 @@ test('devices CRUD, shortcuts format, Hebrew names, and auth protection', async 
       'מחשב עבודה': winDev.topic
     });
 
+    const targetsRes = await fastify.inject({
+      method: 'GET',
+      url: '/api/devices?format=targets&exclude_type=iphone',
+      headers: { 'x-api-key': apiKey }
+    });
+    assert.equal(targetsRes.statusCode, 200);
+    assert.deepEqual(targetsRes.json(), {
+      targets: ['מחשב עבודה'],
+      'מחשב עבודה': winDev.topic
+    });
+
     // Patch device name
     const patchRes = await fastify.inject({
       method: 'PATCH',
