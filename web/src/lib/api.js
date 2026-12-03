@@ -26,6 +26,12 @@ export function hasEnvBaseUrl() {
   return Boolean((import.meta.env.VITE_API_BASE_URL || '').trim());
 }
 
+export function getClientRepo() {
+  return (import.meta.env.VITE_CLIENT_REPO || 'hadarai9087-hub/aerodrop')
+    .trim()
+    .replace(/^\/+|\/+$/g, '');
+}
+
 export function getSavedSession() {
   const jwt = localStorage.getItem(STORAGE_KEYS.jwt) || '';
   const ntfyAuthHeader = localStorage.getItem(STORAGE_KEYS.ntfyHeader) || '';
@@ -95,6 +101,14 @@ export async function verifySession(baseUrl, token) {
     method: 'GET',
     token
   });
+}
+
+export async function fetchClientKey(baseUrl, token) {
+  const data = await apiRequest(baseUrl, '/api/auth/client-key', {
+    method: 'GET',
+    token
+  });
+  return typeof data?.apiKey === 'string' ? data.apiKey : '';
 }
 
 export async function listDevices(baseUrl, token) {

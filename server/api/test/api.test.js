@@ -208,3 +208,35 @@ test('expired JWT is rejected', async () => {
     await fastify.close();
   }
 });
+
+test('client-key endpoint requires Vault JWT session and rejects X-API-Key or unauth', async () => {
+  const { fastify, passcode, apiKey } = createTestContext();
+  try {
+    const unauth = await fastify.inject({ method: 'GET', url: '/api/auth/client-key' });
+    assert.equal(unauth.statusCode, 401);
+
+    const apiKeyOnly = await fastify.inject({
+      method: 'GET',
+      url: '/api/auth/client-key',
+      headers: { 'x-api-key': apiKey }
+    });
+    assert.equal(apiKeyOnly.statusCode, 403);
+
+    const loginRes = await fastify.inject({
+      method: 'POST',
+      url: '/api/auth/login',
+      payload: { passcode }
+    });
+    const { token } = loginRes.json();
+
+    const ok = await fastify.inject({
+      method: 'GET',
+      url: '/api/auth/client-key',
+      headers: { authorization: `Bearer ${token}` }
+    });
+    assert.equal(ok.statusCode, 200);
+    assert.deepEqual(ok.json(), { apiKey });
+  } finally {
+    await fastify.close();
+  }
+});

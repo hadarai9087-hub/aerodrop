@@ -3,6 +3,7 @@ import {
   clearSession,
   createDevice,
   deleteDevice,
+  fetchClientKey,
   getConfiguredBaseUrl,
   getSavedSelectedDeviceId,
   getSavedSession,
@@ -27,6 +28,7 @@ export default function App() {
   const [loadingDevices, setLoadingDevices] = useState(false);
   const [selectedDeviceId, setSelectedDeviceId] = useState(() => getSavedSelectedDeviceId());
   const [devicesSheetOpen, setDevicesSheetOpen] = useState(false);
+  const [clientApiKey, setClientApiKey] = useState('');
   const [textSheetState, setTextSheetState] = useState({ open: false, initialText: '' });
 
   const handleSelectDevice = useCallback((id) => {
@@ -38,6 +40,7 @@ export default function App() {
     clearSession();
     setSession(null);
     setDevices([]);
+    setClientApiKey('');
     setDevicesSheetOpen(false);
     setTextSheetState({ open: false, initialText: '' });
   }, []);
@@ -57,6 +60,21 @@ export default function App() {
       saveSelectedDeviceId(nextId);
     }
   }, [session, devices, selectedDeviceId]);
+
+  useEffect(() => {
+    if (!devicesSheetOpen || !session?.jwt || !baseUrl || clientApiKey) return;
+    let cancelled = false;
+    fetchClientKey(baseUrl, session.jwt)
+      .then((key) => {
+        if (!cancelled && key) setClientApiKey(key);
+      })
+      .catch(() => {
+        // Older backend or restricted session cleanly falls back to manual placeholder
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [devicesSheetOpen, session, baseUrl, clientApiKey]);
 
   const loadDeviceList = useCallback(
     async (url, jwt) => {
@@ -182,6 +200,7 @@ export default function App() {
         open={devicesSheetOpen}
         onClose={() => setDevicesSheetOpen(false)}
         baseUrl={baseUrl}
+        apiKey={clientApiKey}
         devices={devices}
         onCreate={handleCreateDevice}
         onUpdate={handleUpdateDevice}

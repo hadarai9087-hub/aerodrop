@@ -109,6 +109,14 @@ export function registerRoutes(fastify, { store, config, mintCredentials = mintN
     };
   });
 
+  // Return device API key only to an already-unlocked Web Vault JWT session (never cached unauthenticated)
+  fastify.get('/api/auth/client-key', { preHandler: requireAuth }, async (request, reply) => {
+    if (request.auth?.kind !== 'jwt') {
+      return reply.code(403).send({ error: 'Vault session required' });
+    }
+    return { apiKey: config.apiKey };
+  });
+
   fastify.get('/api/devices', { preHandler: requireAuth }, async (request) => {
     const excludeType = request.query?.exclude_type
       ? String(request.query.exclude_type).trim().toLowerCase()

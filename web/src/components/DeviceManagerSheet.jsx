@@ -1,12 +1,85 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Check, Copy, Pencil, Plus, Settings2, Trash2, X } from 'lucide-react';
+import { Check, Copy, Pencil, Plus, Settings2, Terminal, Trash2, X } from 'lucide-react';
 import { DEVICE_TYPE_OPTIONS, DeviceTypeIcon } from './Icons.jsx';
+import { getClientRepo } from '../lib/api.js';
+
+function psQuote(value) {
+  return `'${String(value ?? '').replace(/'/g, "''")}'`;
+}
+
+function shQuote(value) {
+  return `'${String(value ?? '').replace(/'/g, "'\\''")}'`;
+}
+
+function getDefaultSetupTab(deviceType) {
+  if (deviceType === 'mac') return 'mac';
+  if (deviceType === 'iphone' || deviceType === 'ipad') return 'ntfy';
+  return 'powershell';
+}
+
+function buildSetupData({ device, baseUrl, apiKey }) {
+  const cleanServerUrl = (baseUrl || 'https://drop.example.com').replace(/\/+$/, '');
+  const webOrigin =
+    typeof window !== 'undefined' && window.location?.origin
+      ? window.location.origin
+      : 'https://aerodrop.vercel.app';
+  const hasRealKey = Boolean(apiKey);
+  const resolvedApiKey = apiKey || 'REPLACE_WITH_YOUR_API_KEY';
+  const repo = getClientRepo();
+  const archiveUrl = `https://github.com/${repo}/archive/refs/heads/main.zip`;
+  const isCustomRepo = repo && repo !== 'hadarai9087-hub/aerodrop';
+
+  const psUrl = `https://raw.githubusercontent.com/${repo}/main/client/install-windows.ps1`;
+  const psCommand =
+    `[Net.ServicePointManager]::SecurityProtocol='Tls12'; ` +
+    `& ([scriptblock]::Create((irm ${psQuote(psUrl)}))) ` +
+    `-ServerUrl ${psQuote(cleanServerUrl)} ` +
+    `-WebAppUrl ${psQuote(webOrigin)} ` +
+    `-ApiKey ${psQuote(resolvedApiKey)} ` +
+    `-Topic ${psQuote(device.topic)} ` +
+    `-DeviceName ${psQuote(device.name)}` +
+    (isCustomRepo ? ` -RepoArchiveUrl ${psQuote(archiveUrl)}` : '');
+
+  const macUrl = `https://raw.githubusercontent.com/${repo}/main/client/install-mac.sh`;
+  const macCommand =
+    `curl -fsSL ${shQuote(macUrl)} | bash -s -- ` +
+    `--server ${shQuote(cleanServerUrl)} ` +
+    `--web ${shQuote(webOrigin)} ` +
+    `--key ${shQuote(resolvedApiKey)} ` +
+    `--topic ${shQuote(device.topic)} ` +
+    `--name ${shQuote(device.name)}` +
+    (isCustomRepo ? ` --repo-archive ${shQuote(archiveUrl)}` : '');
+
+  const configJson = JSON.stringify(
+    {
+      ServerUrl: cleanServerUrl,
+      WebAppUrl: webOrigin,
+      ApiKey: resolvedApiKey,
+      Topic: device.topic,
+      DeviceName: device.name,
+      SaveDirectory: '',
+      AskEveryTime: false,
+      AutoCopyText: false
+    },
+    null,
+    2
+  );
+
+  return {
+    serverUrl: cleanServerUrl,
+    hasRealKey,
+    psCommand,
+    macCommand,
+    configJson
+  };
+}
 
 export function DeviceManagerSheet({
   open,
   onClose,
   baseUrl,
+  apiKey = '',
   devices,
   onCreate,
   onUpdate,
@@ -21,7 +94,7 @@ export function DeviceManagerSheet({
   const [editType, setEditType] = useState('windows');
   const [confirmDeleteId, setConfirmDeleteId] = useState('');
   const [setupDeviceId, setSetupDeviceId] = useState('');
-  const [setupTab, setSetupTab] = useState('windows');
+  const [setupTab, setSetupTab] = useState('powershell');
   const [copiedKey, setCopiedKey] = useState('');
   const copyTimerRef = useRef(null);
 
@@ -53,7 +126,7 @@ export function DeviceManagerSheet({
     setEditingId('');
     setConfirmDeleteId('');
     setSetupDeviceId(device.id);
-    setSetupTab(device.type === 'iphone' || device.type === 'ipad' ? 'ntfy' : 'windows');
+    setSetupTab(getDefaultSetupTab(device.type));
   }
 
   function toggleSetupCard(device) {
@@ -62,28 +135,6 @@ export function DeviceManagerSheet({
     } else {
       openSetupCard(device);
     }
-  }
-
-  function buildConfigJson(device) {
-    const cleanServerUrl = (baseUrl || 'https://drop.example.com').replace(/\/+$/, '');
-    const webOrigin =
-      typeof window !== 'undefined' && window.location?.origin
-        ? window.location.origin
-        : 'https://aerodrop.vercel.app';
-    return JSON.stringify(
-      {
-        ServerUrl: cleanServerUrl,
-        WebAppUrl: webOrigin,
-        ApiKey: 'REPLACE_WITH_YOUR_API_KEY',
-        Topic: device.topic,
-        DeviceName: device.name,
-        SaveDirectory: '',
-        AskEveryTime: false,
-        AutoCopyText: false
-      },
-      null,
-      2
-    );
   }
 
   async function handleAdd(e) {
@@ -289,8 +340,8 @@ export function DeviceManagerSheet({
                     const isEditing = editingId === device.id;
                     const isDeleting = confirmDeleteId === device.id;
                     const isSetupOpen = setupDeviceId === device.id;
-                    const resolvedServerUrl = (baseUrl || 'https://drop.example.com').replace(/\/+$/, '');
-                    const configJson = isSetupOpen ? buildConfigJson(device) : '';
+                    const setupData = isSetupOpen ? buildSetupData({ device, baseUrl, apiKey }) : null;
+                    const resolvedServerUrl = setupData?.serverUrl || '';
 
                     return (
                       <div key={device.id} className="p-3.5 bg-[var(--bg-elevated)]">
@@ -423,7 +474,7 @@ export function DeviceManagerSheet({
                             </div>
 
                             <AnimatePresence initial={false}>
-                              {isSetupOpen && (
+                              {isSetupOpen && setupData && (
                                 <motion.div
                                   initial={{ opacity: 0, y: -4 }}
                                   animate={{ opacity: 1, y: 0 }}
@@ -436,34 +487,29 @@ export function DeviceManagerSheet({
                                     <div
                                       role="tablist"
                                       aria-label="Client setup format"
-                                      className="inline-flex rounded-lg bg-[var(--bg-elevated)] p-0.5 border border-[var(--hairline)]"
+                                      className="inline-flex flex-wrap rounded-lg bg-[var(--bg-elevated)] p-0.5 border border-[var(--hairline)]"
                                     >
-                                      <button
-                                        type="button"
-                                        role="tab"
-                                        aria-selected={setupTab === 'windows'}
-                                        onClick={() => setSetupTab('windows')}
-                                        className={`min-h-[32px] px-2.5 rounded-md text-[12px] font-medium transition-colors ${
-                                          setupTab === 'windows'
-                                            ? 'bg-[var(--accent)] text-white'
-                                            : 'text-[var(--label-secondary)] hover:text-[var(--label-primary)]'
-                                        }`}
-                                      >
-                                        config.json
-                                      </button>
-                                      <button
-                                        type="button"
-                                        role="tab"
-                                        aria-selected={setupTab === 'ntfy'}
-                                        onClick={() => setSetupTab('ntfy')}
-                                        className={`min-h-[32px] px-2.5 rounded-md text-[12px] font-medium transition-colors ${
-                                          setupTab === 'ntfy'
-                                            ? 'bg-[var(--accent)] text-white'
-                                            : 'text-[var(--label-secondary)] hover:text-[var(--label-primary)]'
-                                        }`}
-                                      >
-                                        ntfy iOS App
-                                      </button>
+                                      {[
+                                        { id: 'powershell', label: 'Windows' },
+                                        { id: 'mac', label: 'Mac' },
+                                        { id: 'ntfy', label: 'iPhone / iPad' },
+                                        { id: 'json', label: 'JSON' }
+                                      ].map((tab) => (
+                                        <button
+                                          key={tab.id}
+                                          type="button"
+                                          role="tab"
+                                          aria-selected={setupTab === tab.id}
+                                          onClick={() => setSetupTab(tab.id)}
+                                          className={`min-h-[34px] px-2.5 rounded-md text-[12px] font-medium transition-colors ${
+                                            setupTab === tab.id
+                                              ? 'bg-[var(--accent)] text-white'
+                                              : 'text-[var(--label-secondary)] hover:text-[var(--label-primary)]'
+                                          }`}
+                                        >
+                                          {tab.label}
+                                        </button>
+                                      ))}
                                     </div>
 
                                     <button
@@ -475,19 +521,77 @@ export function DeviceManagerSheet({
                                     </button>
                                   </div>
 
-                                  {setupTab === 'windows' ? (
+                                  {(setupTab === 'powershell' || setupTab === 'mac') && (() => {
+                                    const isWin = setupTab === 'powershell';
+                                    const cmdValue = isWin ? setupData.psCommand : setupData.macCommand;
+                                    const copyId = `${setupTab}-${device.id}`;
+                                    return (
+                                      <div className="space-y-2.5">
+                                        <div className="flex items-center gap-1.5 text-[11.5px] font-medium text-[var(--label-secondary)]">
+                                          <Terminal className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" />
+                                          <span>
+                                            {isWin
+                                              ? 'Open PowerShell (not CMD, no Admin needed), paste and press Enter:'
+                                              : 'Open Terminal on your Mac, paste and press Enter:'}
+                                          </span>
+                                        </div>
+                                        <pre
+                                          dir="ltr"
+                                          className="rounded-lg bg-[var(--bg-elevated)] border border-[var(--hairline)] p-2.5 text-[11.5px] leading-relaxed font-mono text-[var(--label-primary)] whitespace-pre-wrap break-all select-all"
+                                        >
+                                          {cmdValue}
+                                        </pre>
+                                        {!setupData.hasRealKey && (
+                                          <p className="text-[11px] text-[var(--danger)]">
+                                            Replace <code className="font-mono">REPLACE_WITH_YOUR_API_KEY</code> with your server <code className="font-mono">API_KEY</code>.
+                                          </p>
+                                        )}
+                                        <div className="flex flex-wrap items-center justify-between gap-2">
+                                          <span className="text-[11.5px] text-[var(--label-secondary)]">
+                                            {isWin
+                                              ? 'Installs Tray listener, Startup launch & Explorer right-click Send.'
+                                              : 'Installs background listener, Downloads auto-save & aerodrop CLI.'}
+                                          </span>
+                                          <button
+                                            type="button"
+                                            onClick={() => copyValue(copyId, cmdValue)}
+                                            className="pressable min-h-[40px] px-3.5 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-[12.5px] font-semibold inline-flex items-center gap-1.5 shrink-0"
+                                          >
+                                            {copiedKey === copyId ? (
+                                              <>
+                                                <Check className="w-3.5 h-3.5" />
+                                                Copied Command
+                                              </>
+                                            ) : (
+                                              <>
+                                                <Copy className="w-3.5 h-3.5" />
+                                                {isWin ? 'Copy PowerShell' : 'Copy Mac Command'}
+                                              </>
+                                            )}
+                                          </button>
+                                        </div>
+                                      </div>
+                                    );
+                                  })()}
+
+                                  {setupTab === 'json' && (
                                     <div className="space-y-2.5">
-                                      <pre className="rounded-lg bg-[var(--bg-elevated)] border border-[var(--hairline)] p-2.5 text-[11.5px] leading-relaxed font-mono text-[var(--label-primary)] overflow-x-auto select-all">
-                                        {configJson}
+                                      <pre
+                                        dir="ltr"
+                                        className="rounded-lg bg-[var(--bg-elevated)] border border-[var(--hairline)] p-2.5 text-[11.5px] leading-relaxed font-mono text-[var(--label-primary)] overflow-x-auto select-all"
+                                      >
+                                        {setupData.configJson}
                                       </pre>
                                       <div className="flex flex-wrap items-center justify-between gap-2">
                                         <span className="text-[11.5px] text-[var(--label-secondary)]">
-                                          Save to <code className="font-mono">%LOCALAPPDATA%\AirDrop-Relay\config.json</code> &amp; fill <code className="font-mono">ApiKey</code>.
+                                          {setupData.hasRealKey
+                                            ? 'Ready for %LOCALAPPDATA%\\AirDrop-Relay\\config.json or ~/.config/aerodrop/config.json'
+                                            : 'Save to config.json & fill ApiKey.'}
                                         </span>
                                         <button
                                           type="button"
-                                          onClick={() => copyValue(`config-${device.id}`, configJson)}
-                                          className="pressable min-h-[36px] px-3 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-[12px] font-semibold inline-flex items-center gap-1.5 shrink-0"
+                                          onClick={() => copyValue(`config-${device.id}`, setupData.configJson)}
+                                          className="pressable min-h-[40px] px-3.5 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-[12.5px] font-semibold inline-flex items-center gap-1.5 shrink-0"
                                         >
                                           {copiedKey === `config-${device.id}` ? (
                                             <>
@@ -503,7 +607,9 @@ export function DeviceManagerSheet({
                                         </button>
                                       </div>
                                     </div>
-                                  ) : (
+                                  )}
+
+                                  {setupTab === 'ntfy' && (
                                     <div className="space-y-2.5">
                                       <div className="space-y-1.5">
                                         <div className="flex items-center justify-between gap-2 rounded-lg bg-[var(--bg-elevated)] border border-[var(--hairline)] px-2.5 py-2">
