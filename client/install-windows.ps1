@@ -38,6 +38,7 @@ $cfgPath = Join-Path $dest 'config.json'
 
 Write-Host '[1/5] Stopping any running AeroDrop listener...' -ForegroundColor Cyan
 Get-CimInstance Win32_Process -Filter "Name='powershell.exe' AND CommandLine LIKE '%AirDrop-Listener.ps1%'" -ErrorAction SilentlyContinue |
+    Where-Object { $_.ProcessId -ne $PID } |
     ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
 Start-Sleep -Milliseconds 300
 
