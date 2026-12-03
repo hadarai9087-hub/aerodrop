@@ -1,10 +1,19 @@
 import React, { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
-import { Eye, EyeOff, Lock, Server } from 'lucide-react';
+import { Eye, EyeOff, Lock, Moon, Server, Sun } from 'lucide-react';
 import { AeroDropMark } from './Icons.jsx';
+import { RadarBackground } from './RadarBackground.jsx';
 import { hasEnvBaseUrl, saveCustomBaseUrl } from '../lib/api.js';
 
-export function VaultLockScreen({ baseUrl, onChangeBaseUrl, onUnlock }) {
+export function VaultLockScreen({
+  baseUrl,
+  theme,
+  t,
+  onToggleTheme,
+  onToggleLang,
+  onChangeBaseUrl,
+  onUnlock
+}) {
   const [passcode, setPasscode] = useState('');
   const [showPasscode, setShowPasscode] = useState(false);
   const [showServerConfig, setShowServerConfig] = useState(!baseUrl);
@@ -32,12 +41,12 @@ export function VaultLockScreen({ baseUrl, onChangeBaseUrl, onUnlock }) {
 
     if (!targetUrl) {
       setShowServerConfig(true);
-      setError('Enter your AeroDrop server URL first.');
+      setError(t('errServerUrl'));
       return;
     }
 
     if (!passcode) {
-      setError('Enter your vault passcode.');
+      setError(t('errPasscodeRequired'));
       return;
     }
 
@@ -48,7 +57,7 @@ export function VaultLockScreen({ baseUrl, onChangeBaseUrl, onUnlock }) {
       if (err.status === 429 && err.retryAfterSeconds > 0) {
         setRetryCountdown(err.retryAfterSeconds);
       }
-      setError(err.message || 'Unable to unlock vault.');
+      setError(err.message || t('errUnlockFailed'));
     } finally {
       setSubmitting(false);
     }
@@ -57,13 +66,35 @@ export function VaultLockScreen({ baseUrl, onChangeBaseUrl, onUnlock }) {
   const envConfigured = hasEnvBaseUrl();
 
   return (
-    <main className="min-h-dvh flex flex-col items-center justify-center px-5 py-10 safe-top safe-bottom">
+    <main className="relative min-h-dvh flex flex-col items-center justify-center px-5 py-10 safe-top safe-bottom overflow-hidden">
+      <RadarBackground active={false} />
+
+      <div className="fixed top-4 end-4 z-20 safe-top flex items-center gap-1.5 rounded-xl liquid-glass p-1" style={{ boxShadow: 'var(--shadow-card)' }}>
+        <button
+          type="button"
+          onClick={onToggleLang}
+          aria-label={t('switchLangLabel')}
+          className="pressable min-w-[38px] h-9 px-2.5 rounded-lg text-[12.5px] font-semibold text-[var(--label-primary)] hover:bg-[var(--bg-secondary)]"
+        >
+          {t('langShort')}
+        </button>
+        <button
+          type="button"
+          onClick={onToggleTheme}
+          aria-label={theme === 'dark' ? t('switchToLight') : t('switchToDark')}
+          title={theme === 'dark' ? t('switchToLight') : t('switchToDark')}
+          className="pressable w-9 h-9 rounded-lg flex items-center justify-center text-[var(--label-primary)] hover:bg-[var(--bg-secondary)]"
+        >
+          {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+        </button>
+      </div>
+
       <motion.section
         initial={{ opacity: 0, y: 10, scale: 0.98 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
         transition={{ duration: 0.28, ease: [0.23, 1, 0.32, 1] }}
-        aria-label="Unlock AeroDrop Vault"
-        className="w-full max-w-[380px] rounded-2xl bg-[var(--bg-elevated)] border border-[var(--hairline)] p-7 sm:p-8"
+        aria-label={t('lockAriaLabel')}
+        className="relative z-10 w-full max-w-[380px] rounded-2xl bg-[var(--bg-elevated)] border border-[var(--hairline)] p-7 sm:p-8"
         style={{ boxShadow: 'var(--shadow-card)' }}
       >
         <div className="flex flex-col items-center text-center">
@@ -71,10 +102,10 @@ export function VaultLockScreen({ baseUrl, onChangeBaseUrl, onUnlock }) {
             <AeroDropMark className="w-8 h-8" />
           </div>
           <h1 className="text-[24px] font-semibold tracking-[-0.02em] text-[var(--label-primary)]">
-            AeroDrop
+            {t('lockTitle')}
           </h1>
           <p className="mt-1.5 text-[15px] leading-snug text-[var(--label-secondary)]">
-            Enter your vault passcode to send files across your devices.
+            {t('lockSubtitle')}
           </p>
         </div>
 
@@ -85,16 +116,17 @@ export function VaultLockScreen({ baseUrl, onChangeBaseUrl, onUnlock }) {
                 htmlFor="server-url-input"
                 className="block text-[13px] font-medium text-[var(--label-secondary)] mb-1.5"
               >
-                Server URL
+                {t('serverUrlLabel')}
               </label>
               <div className="relative flex items-center">
                 <Server
-                  className="w-4 h-4 text-[var(--label-secondary)] absolute left-3.5 pointer-events-none"
+                  className="w-4 h-4 text-[var(--label-secondary)] absolute start-3.5 pointer-events-none"
                   aria-hidden="true"
                 />
                 <input
                   id="server-url-input"
                   type="url"
+                  dir="ltr"
                   inputMode="url"
                   autoCapitalize="none"
                   autoCorrect="off"
@@ -102,7 +134,7 @@ export function VaultLockScreen({ baseUrl, onChangeBaseUrl, onUnlock }) {
                   placeholder="https://drop.example.com"
                   value={serverInput}
                   onChange={(e) => setServerInput(e.target.value)}
-                  className="w-full min-h-[46px] pl-10 pr-3.5 rounded-xl bg-[var(--bg-secondary)] border border-transparent focus:outline-none focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent-soft)] focus:bg-[var(--bg-elevated)] text-[16px] text-[var(--label-primary)] placeholder:text-[var(--label-secondary)] transition-colors"
+                  className="w-full min-h-[46px] ps-10 pe-3.5 rounded-xl bg-[var(--bg-secondary)] border border-transparent focus:outline-none focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent-soft)] focus:bg-[var(--bg-elevated)] text-[16px] text-[var(--label-primary)] placeholder:text-[var(--label-secondary)] transition-colors"
                 />
               </div>
             </div>
@@ -113,28 +145,29 @@ export function VaultLockScreen({ baseUrl, onChangeBaseUrl, onUnlock }) {
               htmlFor="vault-passcode-input"
               className="block text-[13px] font-medium text-[var(--label-secondary)] mb-1.5"
             >
-              Vault Passcode
+              {t('vaultPasscodeLabel')}
             </label>
             <div className="relative flex items-center">
               <Lock
-                className="w-4 h-4 text-[var(--label-secondary)] absolute left-3.5 pointer-events-none"
+                className="w-4 h-4 text-[var(--label-secondary)] absolute start-3.5 pointer-events-none"
                 aria-hidden="true"
               />
               <input
                 id="vault-passcode-input"
                 type={showPasscode ? 'text' : 'password'}
+                dir="ltr"
                 autoComplete="current-password"
                 autoFocus
-                placeholder="Passcode"
+                placeholder={t('passcodePlaceholder')}
                 value={passcode}
                 onChange={(e) => setPasscode(e.target.value)}
-                className="w-full min-h-[46px] pl-10 pr-12 rounded-xl bg-[var(--bg-secondary)] border border-transparent focus:outline-none focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent-soft)] focus:bg-[var(--bg-elevated)] text-[16px] text-[var(--label-primary)] placeholder:text-[var(--label-secondary)] transition-colors"
+                className="w-full min-h-[46px] ps-10 pe-12 rounded-xl bg-[var(--bg-secondary)] border border-transparent focus:outline-none focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent-soft)] focus:bg-[var(--bg-elevated)] text-[16px] text-[var(--label-primary)] placeholder:text-[var(--label-secondary)] transition-colors"
               />
               <button
                 type="button"
                 onClick={() => setShowPasscode((v) => !v)}
-                aria-label={showPasscode ? 'Hide passcode' : 'Show passcode'}
-                className="pressable absolute right-1 w-10 h-10 rounded-lg flex items-center justify-center text-[var(--label-secondary)] hover:text-[var(--label-primary)]"
+                aria-label={showPasscode ? t('hidePasscode') : t('showPasscode')}
+                className="pressable absolute end-1 w-10 h-10 rounded-lg flex items-center justify-center text-[var(--label-secondary)] hover:text-[var(--label-primary)]"
               >
                 {showPasscode ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
               </button>
@@ -156,7 +189,7 @@ export function VaultLockScreen({ baseUrl, onChangeBaseUrl, onUnlock }) {
             disabled={submitting || retryCountdown > 0}
             className="pressable w-full min-h-[46px] rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] disabled:opacity-50 text-white font-semibold text-[16px] flex items-center justify-center"
           >
-            {submitting ? 'Unlocking…' : 'Unlock Vault'}
+            {submitting ? t('unlocking') : t('unlockButton')}
           </button>
         </form>
 
@@ -167,7 +200,7 @@ export function VaultLockScreen({ baseUrl, onChangeBaseUrl, onUnlock }) {
               onClick={() => setShowServerConfig((v) => !v)}
               className="text-[13px] font-medium text-[var(--label-secondary)] hover:text-[var(--label-primary)] py-1.5 px-2"
             >
-              {showServerConfig ? 'Hide server address' : 'Change server address'}
+              {showServerConfig ? t('hideServerAddr') : t('changeServerAddr')}
             </button>
           </div>
         )}

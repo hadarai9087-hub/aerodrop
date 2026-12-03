@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   clearSession,
   createDevice,
@@ -15,6 +15,14 @@ import {
   updateDevice,
   verifySession
 } from './lib/api.js';
+import {
+  applyLang,
+  applyTheme,
+  getInitialLang,
+  getSavedTheme,
+  resolveEffectiveTheme
+} from './lib/preferences.js';
+import { createTranslator } from './lib/i18n.js';
 import { VaultLockScreen } from './components/VaultLockScreen.jsx';
 import { DropCanvas } from './components/DropCanvas.jsx';
 import { DeviceManagerSheet } from './components/DeviceManagerSheet.jsx';
@@ -31,6 +39,47 @@ export default function App() {
   const [clientApiKey, setClientApiKey] = useState('');
   const [textSheetState, setTextSheetState] = useState({ open: false, initialText: '' });
 
+  const [theme, setTheme] = useState(() => resolveEffectiveTheme());
+  const [lang, setLang] = useState(() => getInitialLang());
+
+  const t = useMemo(() => createTranslator(lang), [lang]);
+
+  useEffect(() => {
+    applyTheme(theme, false);
+  }, [theme]);
+
+  useEffect(() => {
+    applyLang(lang, false);
+  }, [lang]);
+
+  useEffect(() => {
+    const mq = window.matchMedia?.('(prefers-color-scheme: dark)');
+    if (!mq) return undefined;
+    const onChange = (e) => {
+      if (!getSavedTheme()) {
+        setTheme(e.matches ? 'dark' : 'light');
+      }
+    };
+    mq.addEventListener?.('change', onChange);
+    return () => mq.removeEventListener?.('change', onChange);
+  }, []);
+
+  const handleToggleTheme = useCallback(() => {
+    setTheme((prev) => {
+      const next = prev === 'dark' ? 'light' : 'dark';
+      applyTheme(next, true);
+      return next;
+    });
+  }, []);
+
+  const handleToggleLang = useCallback(() => {
+    setLang((prev) => {
+      const next = prev === 'he' ? 'en' : 'he';
+      applyLang(next, true);
+      return next;
+    });
+  }, []);
+
   const handleSelectDevice = useCallback((id) => {
     setSelectedDeviceId(id);
     saveSelectedDeviceId(id);
@@ -44,6 +93,21 @@ export default function App() {
     setDevicesSheetOpen(false);
     setTextSheetState({ open: false, initialText: '' });
   }, []);
+
+  useEffect(() => {
+    if (!devicesSheetOpen || !session?.jwt || !baseUrl || clientApiKey) return;
+    let cancelled = false;
+    fetchClientKey(baseUrl, session.jwt)
+      .then((key) => {
+        if (!cancelled && key) setClientApiKey(key);
+      })
+      .catch(() => {
+        // Fallback smoothly if server doesn't expose client-key
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [devicesSheetOpen, session, baseUrl, clientApiKey]);
 
   useEffect(() => {
     if (!session) return;
@@ -60,21 +124,6 @@ export default function App() {
       saveSelectedDeviceId(nextId);
     }
   }, [session, devices, selectedDeviceId]);
-
-  useEffect(() => {
-    if (!devicesSheetOpen || !session?.jwt || !baseUrl || clientApiKey) return;
-    let cancelled = false;
-    fetchClientKey(baseUrl, session.jwt)
-      .then((key) => {
-        if (!cancelled && key) setClientApiKey(key);
-      })
-      .catch(() => {
-        // Older backend or restricted session cleanly falls back to manual placeholder
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [devicesSheetOpen, session, baseUrl, clientApiKey]);
 
   const loadDeviceList = useCallback(
     async (url, jwt) => {
@@ -120,7 +169,7 @@ export default function App() {
     return () => {
       cancelled = true;
     };
-  }, []); // Runs once on initial mount to validate persisted vault session
+  }, []);
 
   async function handleUnlock(targetUrl, passcode) {
     const res = await loginWithPasscode(targetUrl, passcode);
@@ -172,6 +221,11 @@ export default function App() {
     return (
       <VaultLockScreen
         baseUrl={baseUrl}
+        theme={theme}
+        lang={lang}
+        t={t}
+        onToggleTheme={handleToggleTheme}
+        onToggleLang={handleToggleLang}
         onChangeBaseUrl={setBaseUrl}
         onUnlock={handleUnlock}
       />
@@ -187,6 +241,11 @@ export default function App() {
         loadingDevices={loadingDevices}
         selectedDeviceId={selectedDeviceId}
         isModalOpen={devicesSheetOpen || textSheetState.open}
+        theme={theme}
+        lang={lang}
+        t={t}
+        onToggleTheme={handleToggleTheme}
+        onToggleLang={handleToggleLang}
         onSelectDevice={handleSelectDevice}
         onOpenDevices={() => setDevicesSheetOpen(true)}
         onLockVault={handleLock}
@@ -201,6 +260,7 @@ export default function App() {
         onClose={() => setDevicesSheetOpen(false)}
         baseUrl={baseUrl}
         apiKey={clientApiKey}
+        t={t}
         devices={devices}
         onCreate={handleCreateDevice}
         onUpdate={handleUpdateDevice}
@@ -212,7 +272,7 @@ export default function App() {
         onClose={() => setTextSheetState({ open: false, initialText: '' })}
         devices={devices}
         selectedDeviceId={selectedDeviceId}
-        isModalOpen={devicesSheetOpen || textSheetState.open}
+        t={t}
         onSelectDevice={handleSelectDevice}
         initialText={textSheetState.initialText}
         onSend={handleSendText}

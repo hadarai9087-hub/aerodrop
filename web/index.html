@@ -13,20 +13,32 @@
       content="black-translucent"
     />
     <meta name="apple-mobile-web-app-title" content="AeroDrop" />
-    <meta
-      name="theme-color"
-      media="(prefers-color-scheme: light)"
-      content="#F5F5F7"
-    />
-    <meta
-      name="theme-color"
-      media="(prefers-color-scheme: dark)"
-      content="#000000"
-    />
+    <meta name="theme-color" content="#F5F5F7" />
     <meta
       name="description"
       content="Instant encrypted cross-device file, photo, and link drop."
     />
+    <script>
+      (function () {
+        try {
+          var t = localStorage.getItem('aerodrop_theme');
+          if (t !== 'light' && t !== 'dark') {
+            t = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+          }
+          document.documentElement.dataset.theme = t;
+          document.documentElement.style.colorScheme = t;
+          var mc = document.querySelector('meta[name="theme-color"]');
+          if (mc) mc.setAttribute('content', t === 'dark' ? '#000000' : '#F5F5F7');
+
+          var l = localStorage.getItem('aerodrop_lang');
+          if (l !== 'he' && l !== 'en') {
+            l = navigator.language && navigator.language.toLowerCase().indexOf('he') === 0 ? 'he' : 'en';
+          }
+          document.documentElement.lang = l;
+          document.documentElement.dir = l === 'he' ? 'rtl' : 'ltr';
+        } catch (e) {}
+      })();
+    </script>
     <link rel="manifest" href="/manifest.json" />
     <link rel="icon" type="image/svg+xml" href="/icons/icon.svg" />
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />

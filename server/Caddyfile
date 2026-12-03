@@ -3,6 +3,14 @@
 		max_size {$MAX_UPLOAD_SIZE:95MB}
 	}
 
+	header {
+		defer
+		-Server
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "no-referrer"
+		X-Frame-Options "DENY"
+	}
+
 	@cors_allowed header Origin {$CORS_ORIGIN}
 
 	@preflight {
@@ -31,6 +39,11 @@
 		Access-Control-Allow-Headers "Authorization, X-API-Key, Content-Type, Filename, Title, Priority, Tags"
 		Access-Control-Max-Age "86400"
 		Vary "Origin"
+	}
+
+	@internal_api path /api/internal/*
+	handle @internal_api {
+		respond "" 404
 	}
 
 	handle /api/* {

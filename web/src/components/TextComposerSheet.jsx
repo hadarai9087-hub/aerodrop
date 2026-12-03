@@ -8,6 +8,7 @@ export function TextComposerSheet({
   onClose,
   devices,
   selectedDeviceId,
+  t,
   onSelectDevice,
   initialText = '',
   onSend
@@ -41,19 +42,19 @@ export function TextComposerSheet({
       const clip = await navigator.clipboard.readText();
       if (clip) setText(clip);
     } catch {
-      setError('Clipboard access requires browser permission — paste directly in the box.');
+      setError(t('errClipboardBlocked'));
     }
   }
 
   async function handleSubmit(e) {
     e.preventDefault();
     if (!targetDevice) {
-      setError('Add a target device first.');
+      setError(t('errNoTargetDevice'));
       return;
     }
     const trimmed = text.trim();
     if (!trimmed) {
-      setError('Enter text or a URL to send.');
+      setError(t('errEnterText'));
       return;
     }
     setError('');
@@ -65,7 +66,7 @@ export function TextComposerSheet({
         onClose();
       }, 650);
     } catch (err) {
-      setError(err.message || 'Failed to send.');
+      setError(err.message || t('errFailedSend'));
     } finally {
       setSending(false);
     }
@@ -100,13 +101,13 @@ export function TextComposerSheet({
             <div className="sm:hidden w-9 h-1 rounded-full bg-[var(--hairline)] mx-auto mb-4" aria-hidden="true" />
             <div className="flex items-center justify-between gap-3">
               <h2 id="text-composer-title" className="text-[18px] font-semibold tracking-[-0.015em]">
-                Send Text or Link
+                {t('composerTitle')}
               </h2>
               <button
                 type="button"
                 onClick={onClose}
-                aria-label="Close"
-                className="pressable w-11 h-11 -mr-2 rounded-full flex items-center justify-center text-[var(--label-secondary)] hover:bg-[var(--bg-secondary)]"
+                aria-label={t('close')}
+                className="pressable w-11 h-11 -me-2 rounded-full flex items-center justify-center text-[var(--label-secondary)] hover:bg-[var(--bg-secondary)]"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -138,14 +139,14 @@ export function TextComposerSheet({
             <form onSubmit={handleSubmit} className="mt-4 space-y-3.5">
               <div>
                 <label htmlFor="compose-text-area" className="sr-only">
-                  Message or URL
+                  {t('messageOrUrlSr')}
                 </label>
                 <textarea
                   id="compose-text-area"
                   rows={4}
                   autoFocus
                   dir="auto"
-                  placeholder="Paste a URL, code snippet, or note…"
+                  placeholder={t('composerPlaceholder')}
                   value={text}
                   onChange={(e) => setText(e.target.value)}
                   className="w-full rounded-xl bg-[var(--bg-secondary)] border border-transparent focus:outline-none focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent-soft)] focus:bg-[var(--bg-elevated)] p-3.5 text-[16px] leading-relaxed text-[var(--label-primary)] placeholder:text-[var(--label-secondary)] resize-none transition-colors"
@@ -165,7 +166,7 @@ export function TextComposerSheet({
                   className="pressable min-h-[44px] px-3.5 rounded-xl bg-[var(--bg-secondary)] text-[14px] font-medium text-[var(--label-primary)] flex items-center gap-2"
                 >
                   <ClipboardPaste className="w-4 h-4" />
-                  Paste
+                  {t('pasteBtn')}
                 </button>
                 <button
                   type="submit"
@@ -175,12 +176,12 @@ export function TextComposerSheet({
                   {sent ? (
                     <>
                       <Check className="w-4 h-4" />
-                      Sent
+                      {t('sentBtn')}
                     </>
                   ) : (
                     <>
                       <Send className="w-4 h-4" />
-                      {sending ? 'Sending…' : 'Send'}
+                      {sending ? t('sendingBtn') : t('sendBtn')}
                     </>
                   )}
                 </button>

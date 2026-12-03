@@ -405,6 +405,7 @@ public sealed class AeroDropEngine : IDisposable
     public volatile string LastMessageId = "";
 
     private readonly string _wsBaseUrl;
+    private readonly Uri _serverOrigin;
     private readonly string _apiKey;
     private readonly int[] _backoffSec = new[] { 1, 2, 5, 15, 30 };
 
@@ -441,6 +442,11 @@ public sealed class AeroDropEngine : IDisposable
         _apiKey = apiKey ?? "";
         LastMessageId = initialLastMessageId ?? "";
         string trimmedUrl = (serverUrl ?? "").Trim().TrimEnd('/');
+        Uri parsedOrigin;
+        if (Uri.TryCreate(trimmedUrl, UriKind.Absolute, out parsedOrigin))
+        {
+            _serverOrigin = parsedOrigin;
+        }
         string cleanHost = trimmedUrl.Replace("https://", "").Replace("http://", "");
         string scheme = trimmedUrl.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ? "ws://" : "wss://";
         _wsBaseUrl = scheme + cleanHost + "/" + Uri.EscapeDataString(topic) + "/ws";
@@ -636,9 +642,21 @@ public sealed class AeroDropEngine : IDisposable
 
     public async Task DownloadFileAsync(string url, string destinationPath)
     {
-        using (var req = new HttpRequestMessage(HttpMethod.Get, url))
+        Uri targetUri;
+        if (!Uri.TryCreate(url, UriKind.Absolute, out targetUri) ||
+            (targetUri.Scheme != Uri.UriSchemeHttps && targetUri.Scheme != Uri.UriSchemeHttp))
         {
-            if (!string.IsNullOrEmpty(_apiKey))
+            throw new InvalidOperationException("Unsupported download URL scheme.");
+        }
+
+        bool isSameOrigin = _serverOrigin != null &&
+            string.Equals(targetUri.Scheme, _serverOrigin.Scheme, StringComparison.OrdinalIgnoreCase) &&
+            string.Equals(targetUri.Host, _serverOrigin.Host, StringComparison.OrdinalIgnoreCase) &&
+            targetUri.Port == _serverOrigin.Port;
+
+        using (var req = new HttpRequestMessage(HttpMethod.Get, targetUri))
+        {
+            if (isSameOrigin && !string.IsNullOrEmpty(_apiKey))
             {
                 req.Headers.Add("X-API-Key", _apiKey);
             }

@@ -80,6 +80,7 @@ export function DeviceManagerSheet({
   onClose,
   baseUrl,
   apiKey = '',
+  t,
   devices,
   onCreate,
   onUpdate,
@@ -141,7 +142,7 @@ export function DeviceManagerSheet({
     e.preventDefault();
     const clean = name.trim();
     if (!clean) {
-      setError('Enter a device name.');
+      setError(t('errEnterDeviceName'));
       return;
     }
     setError('');
@@ -153,7 +154,7 @@ export function DeviceManagerSheet({
         openSetupCard(created);
       }
     } catch (err) {
-      setError(err.message || 'Could not add device.');
+      setError(err.message || t('errCreateDevice'));
     } finally {
       setBusy(false);
     }
@@ -171,7 +172,7 @@ export function DeviceManagerSheet({
   async function saveEdit(id) {
     const clean = editName.trim();
     if (!clean) {
-      setError('Device name cannot be empty.');
+      setError(t('errDeviceNameEmpty'));
       return;
     }
     setError('');
@@ -180,7 +181,7 @@ export function DeviceManagerSheet({
       await onUpdate(id, { name: clean, type: editType });
       setEditingId('');
     } catch (err) {
-      setError(err.message || 'Could not update device.');
+      setError(err.message || t('errUpdateDevice'));
     } finally {
       setBusy(false);
     }
@@ -194,7 +195,7 @@ export function DeviceManagerSheet({
       setConfirmDeleteId('');
       if (setupDeviceId === id) setSetupDeviceId('');
     } catch (err) {
-      setError(err.message || 'Could not delete device.');
+      setError(err.message || t('errDeleteDevice'));
     } finally {
       setBusy(false);
     }
@@ -264,13 +265,13 @@ export function DeviceManagerSheet({
               <div className="sm:hidden w-9 h-1 rounded-full bg-[var(--hairline)] mx-auto mb-3" aria-hidden="true" />
               <div className="flex items-center justify-between">
                 <h2 id="device-manager-title" className="text-[19px] font-semibold tracking-[-0.015em]">
-                  Devices
+                  {t('devicesTitle')}
                 </h2>
                 <button
                   type="button"
                   onClick={onClose}
-                  aria-label="Close Devices"
-                  className="pressable w-11 h-11 -mr-2 rounded-full flex items-center justify-center text-[var(--label-secondary)] hover:bg-[var(--bg-secondary)]"
+                  aria-label={t('closeDevicesAria')}
+                  className="pressable w-11 h-11 -me-2 rounded-full flex items-center justify-center text-[var(--label-secondary)] hover:bg-[var(--bg-secondary)]"
                 >
                   <X className="w-5 h-5" />
                 </button>
@@ -281,14 +282,14 @@ export function DeviceManagerSheet({
               <form onSubmit={handleAdd} className="space-y-3">
                 <div className="flex gap-2">
                   <label htmlFor="new-device-name" className="sr-only">
-                    New device name
+                    {t('newDeviceNameSr')}
                   </label>
                   <input
                     id="new-device-name"
                     type="text"
                     dir="auto"
                     maxLength={64}
-                    placeholder="Add device (e.g. Work Laptop)"
+                    placeholder={t('addDevicePlaceholder')}
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     className="flex-1 min-h-[44px] px-3.5 rounded-xl bg-[var(--bg-secondary)] border border-transparent focus:outline-none focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent-soft)] focus:bg-[var(--bg-elevated)] text-[16px] text-[var(--label-primary)] placeholder:text-[var(--label-secondary)]"
@@ -299,11 +300,11 @@ export function DeviceManagerSheet({
                     className="pressable min-h-[44px] px-4 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] disabled:opacity-50 text-white font-semibold text-[15px] flex items-center gap-1.5"
                   >
                     <Plus className="w-4 h-4" />
-                    Add
+                    {t('addBtn')}
                   </button>
                 </div>
 
-                <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Device platform">
+                <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label={t('devicePlatformAria')}>
                   {DEVICE_TYPE_OPTIONS.map((opt) => (
                     <button
                       key={opt.value}
@@ -318,7 +319,7 @@ export function DeviceManagerSheet({
                       }`}
                     >
                       <DeviceTypeIcon type={opt.value} className="w-3.5 h-3.5" />
-                      {opt.label}
+                      {t(`deviceTypes.${opt.value}`) !== `deviceTypes.${opt.value}` ? t(`deviceTypes.${opt.value}`) : opt.label}
                     </button>
                   ))}
                 </div>
@@ -333,7 +334,7 @@ export function DeviceManagerSheet({
               <div className="divide-y divide-[var(--hairline)] rounded-xl border border-[var(--hairline)] overflow-hidden">
                 {devices.length === 0 ? (
                   <p className="p-5 text-center text-[14px] text-[var(--label-secondary)]">
-                    No registered devices yet. Add one above to generate a drop topic.
+                    {t('noDevicesYet')}
                   </p>
                 ) : (
                   devices.map((device) => {
@@ -367,7 +368,7 @@ export function DeviceManagerSheet({
                                       : 'bg-[var(--bg-secondary)] text-[var(--label-secondary)] border-transparent'
                                   }`}
                                 >
-                                  {opt.label}
+                                  {t(`deviceTypes.${opt.value}`) !== `deviceTypes.${opt.value}` ? t(`deviceTypes.${opt.value}`) : opt.label}
                                 </button>
                               ))}
                             </div>
@@ -377,7 +378,7 @@ export function DeviceManagerSheet({
                                 onClick={() => setEditingId('')}
                                 className="pressable min-h-[38px] px-3 rounded-lg bg-[var(--bg-secondary)] text-[13px] font-medium"
                               >
-                                Cancel
+                                {t('cancel')}
                               </button>
                               <button
                                 type="button"
@@ -385,7 +386,7 @@ export function DeviceManagerSheet({
                                 onClick={() => saveEdit(device.id)}
                                 className="pressable min-h-[38px] px-3.5 rounded-lg bg-[var(--accent)] text-white text-[13px] font-semibold"
                               >
-                                Save
+                                {t('save')}
                               </button>
                             </div>
                           </div>
@@ -404,7 +405,8 @@ export function DeviceManagerSheet({
                                     <button
                                       type="button"
                                       onClick={() => copyValue(`topic-${device.id}`, device.topic)}
-                                      title="Copy topic ID"
+                                      title={t('copyTopicTitle')}
+                                      dir="ltr"
                                       className="inline-flex items-center gap-1 text-[12px] font-mono text-[var(--label-secondary)] hover:text-[var(--accent)] truncate max-w-full"
                                     >
                                       <span className="truncate">{device.topic}</span>
@@ -425,7 +427,7 @@ export function DeviceManagerSheet({
                                     onClick={() => setConfirmDeleteId('')}
                                     className="pressable min-h-[38px] px-3 rounded-lg bg-[var(--bg-secondary)] text-[13px] font-medium"
                                   >
-                                    Cancel
+                                    {t('cancel')}
                                   </button>
                                   <button
                                     type="button"
@@ -433,7 +435,7 @@ export function DeviceManagerSheet({
                                     onClick={() => handleDelete(device.id)}
                                     className="pressable min-h-[38px] px-3 rounded-lg bg-[var(--danger)] text-white text-[13px] font-semibold"
                                   >
-                                    Remove
+                                    {t('removeBtn')}
                                   </button>
                                 </div>
                               ) : (
@@ -442,8 +444,8 @@ export function DeviceManagerSheet({
                                     type="button"
                                     onClick={() => toggleSetupCard(device)}
                                     aria-expanded={isSetupOpen}
-                                    aria-label={`Setup ${device.name}`}
-                                    title="Quick Setup Card"
+                                    aria-label={`${t('setupBtn')} ${device.name}`}
+                                    title={t('setupTitle')}
                                     className={`pressable min-h-[40px] px-3 rounded-lg flex items-center gap-1.5 text-[12.5px] font-medium ${
                                       isSetupOpen
                                         ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
@@ -451,12 +453,12 @@ export function DeviceManagerSheet({
                                     }`}
                                   >
                                     <Settings2 className="w-3.5 h-3.5" />
-                                    <span>Setup</span>
+                                    <span>{t('setupBtn')}</span>
                                   </button>
                                   <button
                                     type="button"
                                     onClick={() => startEdit(device)}
-                                    aria-label={`Edit ${device.name}`}
+                                    aria-label={t('editDeviceAria', { name: device.name })}
                                     className="pressable w-10 h-10 rounded-lg flex items-center justify-center text-[var(--label-secondary)] hover:bg-[var(--bg-secondary)] hover:text-[var(--label-primary)]"
                                   >
                                     <Pencil className="w-4 h-4" />
@@ -464,7 +466,7 @@ export function DeviceManagerSheet({
                                   <button
                                     type="button"
                                     onClick={() => setConfirmDeleteId(device.id)}
-                                    aria-label={`Delete ${device.name}`}
+                                    aria-label={t('deleteDeviceAria', { name: device.name })}
                                     className="pressable w-10 h-10 rounded-lg flex items-center justify-center text-[var(--label-secondary)] hover:bg-[var(--danger-soft)] hover:text-[var(--danger)]"
                                   >
                                     <Trash2 className="w-4 h-4" />
@@ -486,14 +488,14 @@ export function DeviceManagerSheet({
                                   <div className="flex flex-wrap items-center justify-between gap-2">
                                     <div
                                       role="tablist"
-                                      aria-label="Client setup format"
+                                      aria-label={t('setupTabsAria')}
                                       className="inline-flex flex-wrap rounded-lg bg-[var(--bg-elevated)] p-0.5 border border-[var(--hairline)]"
                                     >
                                       {[
-                                        { id: 'powershell', label: 'Windows' },
-                                        { id: 'mac', label: 'Mac' },
-                                        { id: 'ntfy', label: 'iPhone / iPad' },
-                                        { id: 'json', label: 'JSON' }
+                                        { id: 'powershell', label: t('tabWindows') },
+                                        { id: 'mac', label: t('tabMac') },
+                                        { id: 'ntfy', label: t('tabIos') },
+                                        { id: 'json', label: t('tabJson') }
                                       ].map((tab) => (
                                         <button
                                           key={tab.id}
@@ -517,7 +519,7 @@ export function DeviceManagerSheet({
                                       onClick={() => setSetupDeviceId('')}
                                       className="text-[12px] font-medium text-[var(--label-secondary)] hover:text-[var(--label-primary)] px-2 py-1"
                                     >
-                                      Hide
+                                      {t('hide')}
                                     </button>
                                   </div>
 
@@ -530,9 +532,7 @@ export function DeviceManagerSheet({
                                         <div className="flex items-center gap-1.5 text-[11.5px] font-medium text-[var(--label-secondary)]">
                                           <Terminal className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" />
                                           <span>
-                                            {isWin
-                                              ? 'Open PowerShell (not CMD, no Admin needed), paste and press Enter:'
-                                              : 'Open Terminal on your Mac, paste and press Enter:'}
+                                            {isWin ? t('winStepHint') : t('macStepHint')}
                                           </span>
                                         </div>
                                         <pre
@@ -543,14 +543,12 @@ export function DeviceManagerSheet({
                                         </pre>
                                         {!setupData.hasRealKey && (
                                           <p className="text-[11px] text-[var(--danger)]">
-                                            Replace <code className="font-mono">REPLACE_WITH_YOUR_API_KEY</code> with your server <code className="font-mono">API_KEY</code>.
+                                            {t('apiKeyMissingPre')} <code dir="ltr" className="font-mono">REPLACE_WITH_YOUR_API_KEY</code> {t('apiKeyMissingPost')} <code dir="ltr" className="font-mono">API_KEY</code>.
                                           </p>
                                         )}
                                         <div className="flex flex-wrap items-center justify-between gap-2">
                                           <span className="text-[11.5px] text-[var(--label-secondary)]">
-                                            {isWin
-                                              ? 'Installs Tray listener, Startup launch & Explorer right-click Send.'
-                                              : 'Installs background listener, Downloads auto-save & aerodrop CLI.'}
+                                            {isWin ? t('winInstallDesc') : t('macInstallDesc')}
                                           </span>
                                           <button
                                             type="button"
@@ -560,12 +558,12 @@ export function DeviceManagerSheet({
                                             {copiedKey === copyId ? (
                                               <>
                                                 <Check className="w-3.5 h-3.5" />
-                                                Copied Command
+                                                {t('copiedCommand')}
                                               </>
                                             ) : (
                                               <>
                                                 <Copy className="w-3.5 h-3.5" />
-                                                {isWin ? 'Copy PowerShell' : 'Copy Mac Command'}
+                                                {isWin ? t('copyPowerShell') : t('copyMacCommand')}
                                               </>
                                             )}
                                           </button>
@@ -584,9 +582,7 @@ export function DeviceManagerSheet({
                                       </pre>
                                       <div className="flex flex-wrap items-center justify-between gap-2">
                                         <span className="text-[11.5px] text-[var(--label-secondary)]">
-                                          {setupData.hasRealKey
-                                            ? 'Ready for %LOCALAPPDATA%\\AirDrop-Relay\\config.json or ~/.config/aerodrop/config.json'
-                                            : 'Save to config.json & fill ApiKey.'}
+                                          {setupData.hasRealKey ? t('jsonReadyNote') : t('jsonManualNote')}
                                         </span>
                                         <button
                                           type="button"
@@ -596,12 +592,12 @@ export function DeviceManagerSheet({
                                           {copiedKey === `config-${device.id}` ? (
                                             <>
                                               <Check className="w-3.5 h-3.5" />
-                                              Copied config.json
+                                              {t('copiedConfig')}
                                             </>
                                           ) : (
                                             <>
                                               <Copy className="w-3.5 h-3.5" />
-                                              Copy config.json
+                                              {t('copyConfig')}
                                             </>
                                           )}
                                         </button>
@@ -615,27 +611,27 @@ export function DeviceManagerSheet({
                                         <div className="flex items-center justify-between gap-2 rounded-lg bg-[var(--bg-elevated)] border border-[var(--hairline)] px-2.5 py-2">
                                           <div className="min-w-0">
                                             <div className="text-[10.5px] font-semibold uppercase tracking-wider text-[var(--label-secondary)]">
-                                              Server URL
+                                              {t('ntfyServerLabel')}
                                             </div>
-                                            <div className="text-[12px] font-mono text-[var(--label-primary)] truncate">
+                                            <div dir="ltr" className="text-[12px] font-mono text-[var(--label-primary)] truncate">
                                               {resolvedServerUrl}
                                             </div>
                                           </div>
                                           <button
                                             type="button"
                                             onClick={() => copyValue(`server-${device.id}`, resolvedServerUrl)}
-                                            aria-label="Copy Server URL"
+                                            aria-label={t('copyServerAria')}
                                             className="pressable min-h-[32px] px-2.5 rounded-md bg-[var(--bg-secondary)] text-[12px] font-medium text-[var(--label-primary)] inline-flex items-center gap-1 shrink-0"
                                           >
                                             {copiedKey === `server-${device.id}` ? (
                                               <>
                                                 <Check className="w-3.5 h-3.5 text-[var(--success)]" />
-                                                Copied
+                                                {t('copied')}
                                               </>
                                             ) : (
                                               <>
                                                 <Copy className="w-3 h-3" />
-                                                Copy
+                                                {t('copy')}
                                               </>
                                             )}
                                           </button>
@@ -644,27 +640,27 @@ export function DeviceManagerSheet({
                                         <div className="flex items-center justify-between gap-2 rounded-lg bg-[var(--bg-elevated)] border border-[var(--hairline)] px-2.5 py-2">
                                           <div className="min-w-0">
                                             <div className="text-[10.5px] font-semibold uppercase tracking-wider text-[var(--label-secondary)]">
-                                              Topic
+                                              {t('ntfyTopicLabel')}
                                             </div>
-                                            <div className="text-[12px] font-mono text-[var(--label-primary)] truncate">
+                                            <div dir="ltr" className="text-[12px] font-mono text-[var(--label-primary)] truncate">
                                               {device.topic}
                                             </div>
                                           </div>
                                           <button
                                             type="button"
                                             onClick={() => copyValue(`ntfy-topic-${device.id}`, device.topic)}
-                                            aria-label="Copy ntfy Topic"
+                                            aria-label={t('copyTopicAria')}
                                             className="pressable min-h-[32px] px-2.5 rounded-md bg-[var(--bg-secondary)] text-[12px] font-medium text-[var(--label-primary)] inline-flex items-center gap-1 shrink-0"
                                           >
                                             {copiedKey === `ntfy-topic-${device.id}` ? (
                                               <>
                                                 <Check className="w-3.5 h-3.5 text-[var(--success)]" />
-                                                Copied
+                                                {t('copied')}
                                               </>
                                             ) : (
                                               <>
                                                 <Copy className="w-3 h-3" />
-                                                Copy
+                                                {t('copy')}
                                               </>
                                             )}
                                           </button>
@@ -673,7 +669,7 @@ export function DeviceManagerSheet({
 
                                       <div className="flex flex-wrap items-center justify-between gap-2">
                                         <p className="text-[11.5px] text-[var(--label-secondary)] leading-snug">
-                                          In <strong>ntfy iOS</strong>: set Default server, sign in under Users, and subscribe (<code className="font-mono">+</code>) to Topic.
+                                          {t('iosHintPre')} <strong>ntfy iOS</strong>{t('iosHintMid')}<code dir="ltr" className="font-mono">+</code>{t('iosHintPost')}
                                         </p>
                                         <button
                                           type="button"
@@ -688,12 +684,12 @@ export function DeviceManagerSheet({
                                           {copiedKey === `ios-all-${device.id}` ? (
                                             <>
                                               <Check className="w-3.5 h-3.5" />
-                                              Copied Setup
+                                              {t('copiedSetup')}
                                             </>
                                           ) : (
                                             <>
                                               <Copy className="w-3.5 h-3.5" />
-                                              Copy Details
+                                              {t('copyDetails')}
                                             </>
                                           )}
                                         </button>

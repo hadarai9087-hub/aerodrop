@@ -180,7 +180,13 @@ while :; do
     IFS=$'\t' read -r KIND EV_ID EV_TITLE EV_ARG1 EV_ARG2 <<< "$parsed"
     if [ "$KIND" = "ATT" ] && [ -n "$EV_ARG2" ]; then
       TMP_DL=$(mktemp "${TMPDIR:-/tmp}/aerodrop-dl.XXXXXX")
-      if /usr/bin/curl -fsSL -H "X-API-Key: $API_KEY" "$EV_ARG2" -o "$TMP_DL"; then
+      DL_OK=0
+      if [[ "$EV_ARG2" == "$SERVER_URL/"* ]]; then
+        /usr/bin/curl -fsSL -H "X-API-Key: $API_KEY" "$EV_ARG2" -o "$TMP_DL" && DL_OK=1
+      else
+        /usr/bin/curl -fsSL "$EV_ARG2" -o "$TMP_DL" && DL_OK=1
+      fi
+      if [ "$DL_OK" = "1" ]; then
         TARGET=$(unique_dest_path "$SAVE_DIR" "$EV_ARG1")
         mv "$TMP_DL" "$TARGET"
         printf '%s\n' "$EV_ID" > "$STATE_FILE"

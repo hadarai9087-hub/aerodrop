@@ -7,12 +7,15 @@ import {
   FileUp,
   Lock,
   MessageSquarePlus,
+  Moon,
   Plus,
   SlidersHorizontal,
+  Sun,
   UploadCloud,
   X
 } from 'lucide-react';
 import { AeroDropMark, DeviceTypeIcon } from './Icons.jsx';
+import { RadarBackground } from './RadarBackground.jsx';
 import {
   formatBytes,
   formatSpeed,
@@ -85,6 +88,10 @@ export function DropCanvas({
   loadingDevices,
   selectedDeviceId,
   isModalOpen = false,
+  theme,
+  t,
+  onToggleTheme,
+  onToggleLang,
   onSelectDevice,
   onOpenDevices,
   onLockVault,
@@ -200,7 +207,7 @@ export function DropCanvas({
                   ? {
                       ...item,
                       status: err.aborted ? 'canceled' : 'error',
-                      error: err.aborted ? 'Canceled' : err.message
+                      error: err.aborted ? t('statusCanceled') : err.message
                     }
                   : item
               )
@@ -208,14 +215,14 @@ export function DropCanvas({
           });
       });
     },
-    [baseUrl, ntfyAuthHeader, selectedDevice, onOpenDevices, onSessionExpired]
+    [baseUrl, ntfyAuthHeader, selectedDevice, onOpenDevices, onSessionExpired, t]
   );
 
   const sendClipboardText = useCallback(
     async (rawText, explicitDevice = null) => {
       const trimmed = String(rawText || '').trim();
       if (!trimmed) {
-        showNotice('Clipboard is empty');
+        showNotice(t('clipboardEmpty'));
         return;
       }
 
@@ -278,14 +285,14 @@ export function DropCanvas({
               ? {
                   ...item,
                   status: isAborted ? 'canceled' : 'error',
-                  error: isAborted ? 'Canceled' : err.message || 'Failed to send'
+                  error: isAborted ? t('statusCanceled') : err.message || t('errFailedSend')
                 }
               : item
           )
         );
       }
     },
-    [baseUrl, ntfyAuthHeader, selectedDevice, onOpenDevices, onSessionExpired, showNotice]
+    [baseUrl, ntfyAuthHeader, selectedDevice, onOpenDevices, onSessionExpired, showNotice, t]
   );
 
   const handleMobilePaste = useCallback(async () => {
@@ -328,7 +335,7 @@ export function DropCanvas({
               }
             }
           }
-          showNotice('Clipboard is empty');
+          showNotice(t('clipboardEmpty'));
           return;
         } catch {
           // Fall back to readText() only if clipboard.read() threw or wasn't allowed
@@ -347,7 +354,7 @@ export function DropCanvas({
       // Fallback to text composer when browser clipboard permission is blocked
       onOpenTextComposer('');
     }
-  }, [selectedDevice, onOpenDevices, enqueueFiles, sendClipboardText, showNotice, onOpenTextComposer]);
+  }, [selectedDevice, onOpenDevices, enqueueFiles, sendClipboardText, showNotice, onOpenTextComposer, t]);
 
   useEffect(() => {
     if (isModalOpen) return undefined;
@@ -443,17 +450,8 @@ export function DropCanvas({
         }}
       />
 
-      {/* Concentric Apple AirDrop ambient rings behind canvas */}
-      <div
-        className="pointer-events-none fixed inset-0 flex items-center justify-center overflow-hidden"
-        aria-hidden="true"
-      >
-        <svg className="w-[780px] h-[780px] max-w-[140vw] max-h-[140vw]" viewBox="0 0 600 600" fill="none">
-          <circle cx="300" cy="300" r="105" stroke="var(--radar-stroke)" strokeWidth="1" className="radar-ring" />
-          <circle cx="300" cy="300" r="185" stroke="var(--radar-stroke)" strokeWidth="1" />
-          <circle cx="300" cy="300" r="270" stroke="var(--radar-stroke)" strokeWidth="1" />
-        </svg>
-      </div>
+      {/* Concentric Apple AirDrop GPU Radar Animation */}
+      <RadarBackground active={canvasDragging || transfers.some((tr) => tr.status === 'uploading')} />
 
       {/* Floating Liquid Glass Navigation Bar */}
       <header className="relative z-20 px-4 sm:px-6 safe-top">
@@ -463,35 +461,54 @@ export function DropCanvas({
               <AeroDropMark className="w-5 h-5" />
             </div>
             <span className="font-semibold text-[16px] sm:text-[17px] tracking-[-0.015em] whitespace-nowrap">
-              AeroDrop
+              {t('brand')}
             </span>
           </div>
 
-          <div className="flex items-center gap-1 sm:gap-2 shrink-0">
+          <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={onToggleLang}
+              aria-label={t('switchLangLabel')}
+              className="pressable min-w-[38px] h-10 px-2 rounded-xl text-[12.5px] font-semibold text-[var(--label-secondary)] hover:bg-[var(--bg-secondary)] hover:text-[var(--label-primary)]"
+            >
+              {t('langShort')}
+            </button>
+
+            <button
+              type="button"
+              onClick={onToggleTheme}
+              aria-label={theme === 'dark' ? t('switchToLight') : t('switchToDark')}
+              title={theme === 'dark' ? t('switchToLight') : t('switchToDark')}
+              className="pressable w-10 h-10 rounded-xl flex items-center justify-center text-[var(--label-secondary)] hover:bg-[var(--bg-secondary)] hover:text-[var(--label-primary)]"
+            >
+              {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+            </button>
+
             <button
               type="button"
               onClick={() => onOpenTextComposer('')}
-              aria-label="Send Text or Link"
-              className="pressable min-h-[40px] px-2.5 sm:px-3 rounded-xl bg-[var(--bg-secondary)] hover:opacity-90 text-[14px] font-medium text-[var(--label-primary)] flex items-center gap-1.5"
+              aria-label={t('sendTextOrLink')}
+              className="pressable hidden sm:flex min-h-[40px] px-3 rounded-xl bg-[var(--bg-secondary)] hover:opacity-90 text-[14px] font-medium text-[var(--label-primary)] items-center gap-1.5"
             >
               <MessageSquarePlus className="w-4 h-4" />
-              <span className="hidden sm:inline">Text / Link</span>
+              <span>{t('sendTextOrLink')}</span>
             </button>
 
             <button
               type="button"
               onClick={onOpenDevices}
-              className="pressable min-h-[40px] px-2.5 sm:px-3 rounded-xl bg-[var(--bg-secondary)] hover:opacity-90 text-[14px] font-medium text-[var(--label-primary)] flex items-center gap-1.5"
+              className="pressable min-h-[40px] px-2.5 sm:px-3 rounded-xl bg-[var(--bg-secondary)] hover:opacity-90 text-[13.5px] sm:text-[14px] font-medium text-[var(--label-primary)] flex items-center gap-1.5"
             >
               <SlidersHorizontal className="w-4 h-4" />
-              <span>Devices</span>
+              <span>{t('devices')}</span>
             </button>
 
             <button
               type="button"
               onClick={onLockVault}
-              aria-label="Lock vault"
-              title="Lock vault"
+              aria-label={t('lockVault')}
+              title={t('lockVault')}
               className="pressable w-10 h-10 rounded-xl flex items-center justify-center text-[var(--label-secondary)] hover:bg-[var(--bg-secondary)] hover:text-[var(--label-primary)]"
             >
               <Lock className="w-4 h-4" />
@@ -521,10 +538,10 @@ export function DropCanvas({
                 <Plus className="w-7 h-7" />
               </div>
               <h1 className="text-[20px] font-semibold tracking-[-0.015em]">
-                Add your first device
+                {t('addFirstDeviceTitle')}
               </h1>
               <p className="mt-2 text-[15px] text-[var(--label-secondary)]">
-                Create a registered target such as your Windows PC or Mac to start dropping files.
+                {t('addFirstDeviceDesc')}
               </p>
               <button
                 type="button"
@@ -532,17 +549,17 @@ export function DropCanvas({
                 className="pressable mt-5 min-h-[44px] px-5 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white font-semibold text-[15px] inline-flex items-center gap-2"
               >
                 <Plus className="w-4 h-4" />
-                Add Device
+                {t('addDeviceBtn')}
               </button>
             </div>
           ) : (
             <>
               <div className="text-center mb-7">
                 <h1 className="text-[22px] sm:text-[26px] font-semibold tracking-[-0.02em] text-[var(--label-primary)]">
-                  Drop files to send
+                  {t('dropHeadline')}
                 </h1>
                 <p className="mt-1 text-[14px] sm:text-[15px] text-[var(--label-secondary)]">
-                  Tap a device to browse, drag files onto a card, or paste from clipboard.
+                  {t('dropSubhead')}
                 </p>
               </div>
 
@@ -607,7 +624,7 @@ export function DropCanvas({
                           <svg
                             data-testid={`device-progress-${device.id}`}
                             role="progressbar"
-                            aria-label={`Upload progress to ${device.name}`}
+                            aria-label={t('uploadProgressAria', { name: device.name })}
                             aria-valuemin={0}
                             aria-valuemax={100}
                             aria-valuenow={devicePercent}
@@ -658,8 +675,10 @@ export function DropCanvas({
                         }`}
                       >
                         {isUploadingToDevice
-                          ? `Sending · ${devicePercent}%`
-                          : TYPE_LABELS[device.type] || device.type}
+                          ? t('sendingPct', { pct: devicePercent })
+                          : t(`deviceTypes.${device.type}`) !== `deviceTypes.${device.type}`
+                            ? t(`deviceTypes.${device.type}`)
+                            : TYPE_LABELS[device.type] || device.type}
                       </span>
                     </motion.button>
                   );
@@ -698,17 +717,17 @@ export function DropCanvas({
                         {item.status === 'uploading'
                           ? `${item.percent}%`
                           : item.status === 'done'
-                            ? 'Sent'
+                            ? t('statusSent')
                             : item.status === 'canceled'
-                              ? 'Canceled'
-                              : 'Failed'}
+                              ? t('statusCanceled')
+                              : t('statusFailed')}
                       </span>
                     </div>
                     <div className="mt-0.5 flex items-center justify-between gap-2 text-[12px] text-[var(--label-secondary)] tabular-nums">
                       <span dir="auto" className="truncate">
-                        To {item.deviceName}
+                        {t('toDevice', { name: item.deviceName })}
                       </span>
-                      <span className="shrink-0">
+                      <span dir="ltr" className="shrink-0">
                         {item.status === 'uploading'
                           ? `${formatBytes(item.loaded)} / ${formatBytes(item.size)}${item.bps > 0 ? ` · ${formatSpeed(item.bps)}` : ''}`
                           : item.error
@@ -722,7 +741,7 @@ export function DropCanvas({
                     <button
                       type="button"
                       onClick={() => handleCancelTransfer(item.id)}
-                      aria-label={`Cancel ${item.fileName}`}
+                      aria-label={t('cancelTransferAria', { name: item.fileName })}
                       className="pressable w-10 h-10 rounded-full flex items-center justify-center text-[var(--label-secondary)] hover:bg-[var(--danger-soft)] hover:text-[var(--danger)] shrink-0"
                     >
                       <X className="w-4 h-4" />
@@ -731,7 +750,7 @@ export function DropCanvas({
                     <button
                       type="button"
                       onClick={() => handleDismissTransfer(item.id)}
-                      aria-label={`Dismiss ${item.fileName}`}
+                      aria-label={t('dismissTransferAria', { name: item.fileName })}
                       className="pressable w-10 h-10 rounded-full flex items-center justify-center text-[var(--label-secondary)] hover:bg-[var(--bg-secondary)] shrink-0"
                     >
                       <X className="w-4 h-4" />
@@ -763,7 +782,7 @@ export function DropCanvas({
           <div className="mx-auto max-w-xl rounded-2xl liquid-glass px-3 sm:px-3.5 py-2.5 flex flex-wrap min-[360px]:flex-nowrap items-center justify-between gap-2 sm:gap-2.5" style={{ boxShadow: 'var(--shadow-card)' }}>
             <div className="min-w-0 flex-1">
               <div className="text-[11px] font-medium uppercase tracking-wider text-[var(--label-secondary)]">
-                Target
+                {t('targetLabel')}
               </div>
               <div dir="auto" className="text-[14px] font-semibold text-[var(--label-primary)] truncate">
                 {selectedDevice.name}
@@ -773,18 +792,18 @@ export function DropCanvas({
               <button
                 type="button"
                 onClick={handleMobilePaste}
-                aria-label="Paste from clipboard"
+                aria-label={t('pasteAria')}
                 className="pressable min-h-[42px] px-2.5 sm:px-3 rounded-xl bg-[var(--bg-secondary)] hover:opacity-90 text-[13.5px] sm:text-[14px] font-medium text-[var(--label-primary)] flex items-center gap-1.5"
               >
                 <ClipboardPaste className="w-4 h-4" />
-                <span>Paste</span>
+                <span>{t('pasteBtn')}</span>
               </button>
               <button
                 type="button"
                 onClick={() => onOpenTextComposer('')}
                 className="pressable min-h-[42px] px-2.5 sm:px-3 rounded-xl bg-[var(--bg-secondary)] hover:opacity-90 text-[13.5px] sm:text-[14px] font-medium text-[var(--label-primary)]"
               >
-                Text
+                {t('textBtn')}
               </button>
               <button
                 type="button"
@@ -792,8 +811,8 @@ export function DropCanvas({
                 className="pressable min-h-[42px] px-3 sm:px-4 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-[13.5px] sm:text-[14px] font-semibold flex items-center gap-1.5"
               >
                 <FileUp className="w-4 h-4" />
-                <span className="sm:hidden">Files</span>
-                <span className="hidden sm:inline">Send Files</span>
+                <span className="sm:hidden">{t('filesBtn')}</span>
+                <span className="hidden sm:inline">{t('sendFilesBtn')}</span>
               </button>
             </div>
           </div>
@@ -813,10 +832,10 @@ export function DropCanvas({
             <div className="rounded-3xl liquid-glass px-8 py-7 text-center max-w-sm" style={{ boxShadow: 'var(--shadow-float)' }}>
               <UploadCloud className="w-10 h-10 mx-auto text-[var(--accent)] mb-3" />
               <p className="text-[18px] font-semibold text-[var(--label-primary)]">
-                {selectedDevice ? `Drop to send to ${selectedDevice.name}` : 'Drop files to send'}
+                {selectedDevice ? t('dropToSendTo', { name: selectedDevice.name }) : t('dropToSendGeneric')}
               </p>
               <p className="mt-1 text-[14px] text-[var(--label-secondary)]">
-                Or drop directly onto a specific device card
+                {t('dropOntoCardHint')}
               </p>
             </div>
           </motion.div>
