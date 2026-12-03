@@ -1,4 +1,4 @@
-﻿<#
+<#
 .SYNOPSIS
     Zero-dependency AeroDrop Windows Client installer and device switcher.
 #>
