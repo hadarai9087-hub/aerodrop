@@ -168,6 +168,7 @@ export default function App() {
         devices={devices}
         loadingDevices={loadingDevices}
         selectedDeviceId={selectedDeviceId}
+        isModalOpen={devicesSheetOpen || textSheetState.open}
         onSelectDevice={handleSelectDevice}
         onOpenDevices={() => setDevicesSheetOpen(true)}
         onLockVault={handleLock}
@@ -192,6 +193,7 @@ export default function App() {
         onClose={() => setTextSheetState({ open: false, initialText: '' })}
         devices={devices}
         selectedDeviceId={selectedDeviceId}
+        isModalOpen={devicesSheetOpen || textSheetState.open}
         onSelectDevice={handleSelectDevice}
         initialText={textSheetState.initialText}
         onSend={handleSendText}

@@ -440,8 +440,9 @@ public sealed class AeroDropEngine : IDisposable
 
         _apiKey = apiKey ?? "";
         LastMessageId = initialLastMessageId ?? "";
-        string cleanHost = serverUrl.Trim().TrimEnd('/').Replace("https://", "").Replace("http://", "");
-        string scheme = serverUrl.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ? "ws://" : "wss://";
+        string trimmedUrl = (serverUrl ?? "").Trim().TrimEnd('/');
+        string cleanHost = trimmedUrl.Replace("https://", "").Replace("http://", "");
+        string scheme = trimmedUrl.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ? "ws://" : "wss://";
         _wsBaseUrl = scheme + cleanHost + "/" + Uri.EscapeDataString(topic) + "/ws";
 
         _uiMarshal = uiMarshal;
@@ -999,7 +1000,7 @@ $onMessageCb = [System.Action[string]]{
         $dlTimer.Start()
 
     # 2. URL Link
-    } elseif ($data.message -and ($data.message -match "^https?://")) {
+    } elseif ($data.message -and (([string]$data.message).Trim() -match "^https?://")) {
         $link = ([string]$data.message).Trim()
         if ($script:batchQueue.Count -gt 0) {
             $destFolder = if (Test-Path $script:config.SaveDirectory) { $script:config.SaveDirectory } else { $defaultDownloads }

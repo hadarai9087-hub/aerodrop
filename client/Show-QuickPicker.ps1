@@ -2,9 +2,10 @@
 # Apple-style Windows Quick Picker for sending 1 or many files via AeroDrop
 
 param(
-    [Parameter(Mandatory = $true)]
-    [string[]]$FilePaths,
-    [string]$ConfigPath = ""
+    [string[]]$FilePaths = @(),
+    [string]$ConfigPath = "",
+    [Parameter(ValueFromRemainingArguments = $true)]
+    [string[]]$ExtraPaths = @()
 )
 
 Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase, System.Windows.Forms, System.Net.Http
@@ -14,7 +15,16 @@ if (-not $ConfigPath) {
     $ConfigPath = Join-Path $scriptDir "config.json"
 }
 
-$validFiles = @($FilePaths | Where-Object { $_ -and (Test-Path -LiteralPath $_ -PathType Leaf) } | ForEach-Object { [System.IO.Path]::GetFullPath($_) })
+$allInputPaths = @()
+if ($FilePaths) { $allInputPaths += $FilePaths }
+if ($ExtraPaths) { $allInputPaths += $ExtraPaths }
+
+$validFiles = @(
+    $allInputPaths |
+        Where-Object { $_ -and (Test-Path -LiteralPath $_ -PathType Leaf) } |
+        ForEach-Object { [System.IO.Path]::GetFullPath($_) } |
+        Select-Object -Unique
+)
 if ($validFiles.Count -eq 0) {
     exit 0
 }
@@ -444,6 +454,12 @@ function Start-TransferToDevice($device) {
     $script:ui.ProgressPanel.Visibility = [System.Windows.Visibility]::Visible
     $script:ui.CancelBtn.Visibility = [System.Windows.Visibility]::Visible
     $script:ui.SectionLabel.Text = "Sending to $($device.name)"
+    $script:ui.ProgressLabel.Text = "Preparing…"
+    $script:ui.ProgressPct.Text = "0%"
+    $script:ui.ProgressPct.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString($accentColor)
+    $script:ui.UploadBar.Value = 0
+    $script:ui.UploadBar.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString($accentColor)
+    $script:ui.ProgressStats.Text = ""
 
     $script:cts = New-Object System.Threading.CancellationTokenSource
     $script:ui.PrevBytes = 0L
@@ -516,7 +532,7 @@ $window.Add_Loaded({
             $list = @(
                 $rawList | Where-Object {
                     $topicVal = ([string]$_.topic).Trim()
-                    -not $currentTopic -or $topicVal -ne $currentTopic
+                    $topicVal -and (-not $currentTopic -or $topicVal -ne $currentTopic)
                 }
             )
             $script:devices = $list
@@ -571,6 +587,7 @@ $window.Add_Loaded({
                 $txtStack.Margin = "12,0,8,0"; $txtStack.VerticalAlignment = [System.Windows.VerticalAlignment]::Center
                 $nameBlock = New-Object System.Windows.Controls.TextBlock
                 $nameBlock.Text = $dev.name; $nameBlock.FontSize = 14; $nameBlock.FontWeight = [System.Windows.FontWeights]::SemiBold
+                $nameBlock.TextTrimming = [System.Windows.TextTrimming]::CharacterEllipsis
                 $nameBlock.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString($textPrimary)
                 $typeBlock = New-Object System.Windows.Controls.TextBlock
                 $typeStr = [string]$dev.type

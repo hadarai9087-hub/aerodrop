@@ -84,6 +84,7 @@ export function DropCanvas({
   devices,
   loadingDevices,
   selectedDeviceId,
+  isModalOpen = false,
   onSelectDevice,
   onOpenDevices,
   onLockVault,
@@ -101,8 +102,17 @@ export function DropCanvas({
   const noticeTimerRef = useRef(null);
 
   useEffect(() => {
+    const activeAborts = abortMapRef.current;
     return () => {
       if (noticeTimerRef.current) clearTimeout(noticeTimerRef.current);
+      activeAborts.forEach((abortFn) => {
+        try {
+          abortFn();
+        } catch {
+          // ignore cleanup abort errors
+        }
+      });
+      activeAborts.clear();
     };
   }, []);
 
@@ -219,6 +229,9 @@ export function DropCanvas({
       const label = singleLine.length > 48 ? `${singleLine.slice(0, 48)}…` : singleLine;
       const byteSize = new Blob([trimmed]).size;
       const transferId = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+      const controller = new AbortController();
+
+      abortMapRef.current.set(transferId, () => controller.abort());
 
       setTransfers((prev) => [
         {
@@ -241,8 +254,10 @@ export function DropCanvas({
           baseUrl,
           ntfyAuthHeader,
           topic: target.topic,
-          text: trimmed
+          text: trimmed,
+          signal: controller.signal
         });
+        abortMapRef.current.delete(transferId);
         setTransfers((prev) =>
           prev.map((item) =>
             item.id === transferId
@@ -251,14 +266,20 @@ export function DropCanvas({
           )
         );
       } catch (err) {
+        abortMapRef.current.delete(transferId);
         if (err.status === 401 || err.status === 403) {
           onSessionExpired();
           return;
         }
+        const isAborted = err.name === 'AbortError' || err.aborted;
         setTransfers((prev) =>
           prev.map((item) =>
             item.id === transferId
-              ? { ...item, status: 'error', error: err.message || 'Failed to send' }
+              ? {
+                  ...item,
+                  status: isAborted ? 'canceled' : 'error',
+                  error: isAborted ? 'Canceled' : err.message || 'Failed to send'
+                }
               : item
           )
         );
@@ -273,10 +294,12 @@ export function DropCanvas({
       return;
     }
 
+    let readSucceeded = false;
     try {
       if (navigator.clipboard?.read) {
         try {
           const items = await navigator.clipboard.read();
+          readSucceeded = true;
           const files = [];
           for (const item of items) {
             const fileType = item.types.find((t) => t.startsWith('image/'));
@@ -305,8 +328,11 @@ export function DropCanvas({
               }
             }
           }
+          showNotice('Clipboard is empty');
+          return;
         } catch {
-          // Fall back to readText() below
+          // Fall back to readText() only if clipboard.read() threw or wasn't allowed
+          if (readSucceeded) return;
         }
       }
 
@@ -324,6 +350,8 @@ export function DropCanvas({
   }, [selectedDevice, onOpenDevices, enqueueFiles, sendClipboardText, showNotice, onOpenTextComposer]);
 
   useEffect(() => {
+    if (isModalOpen) return undefined;
+
     function handlePaste(e) {
       const tag = document.activeElement?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA') return;
@@ -344,7 +372,7 @@ export function DropCanvas({
 
     window.addEventListener('paste', handlePaste);
     return () => window.removeEventListener('paste', handlePaste);
-  }, [enqueueFiles, sendClipboardText]);
+  }, [isModalOpen, enqueueFiles, sendClipboardText]);
 
   function handleCancelTransfer(id) {
     const abortFn = abortMapRef.current.get(id);
@@ -362,14 +390,14 @@ export function DropCanvas({
   }
 
   function handleWindowDragEnter(e) {
-    if (!e.dataTransfer?.types?.includes('Files')) return;
+    if (isModalOpen || !e.dataTransfer?.types?.includes('Files')) return;
     e.preventDefault();
     dragDepthRef.current += 1;
     setCanvasDragging(true);
   }
 
   function handleWindowDragLeave(e) {
-    if (!e.dataTransfer?.types?.includes('Files')) return;
+    if (isModalOpen || !e.dataTransfer?.types?.includes('Files')) return;
     e.preventDefault();
     dragDepthRef.current = Math.max(0, dragDepthRef.current - 1);
     if (dragDepthRef.current === 0) {
@@ -379,12 +407,13 @@ export function DropCanvas({
   }
 
   function handleWindowDragOver(e) {
-    if (!e.dataTransfer?.types?.includes('Files')) return;
+    if (isModalOpen || !e.dataTransfer?.types?.includes('Files')) return;
     e.preventDefault();
     e.dataTransfer.dropEffect = 'copy';
   }
 
   function handleWindowDrop(e) {
+    if (isModalOpen) return;
     e.preventDefault();
     dragDepthRef.current = 0;
     setCanvasDragging(false);
@@ -428,21 +457,22 @@ export function DropCanvas({
 
       {/* Floating Liquid Glass Navigation Bar */}
       <header className="relative z-20 px-4 sm:px-6 safe-top">
-        <div className="mx-auto max-w-4xl flex items-center justify-between gap-2 rounded-2xl liquid-glass px-3.5 py-2.5" style={{ boxShadow: 'var(--shadow-card)' }}>
-          <div className="flex items-center gap-2.5 min-w-0">
+        <div className="mx-auto max-w-4xl flex items-center justify-between gap-2 rounded-2xl liquid-glass px-3 sm:px-3.5 py-2.5" style={{ boxShadow: 'var(--shadow-card)' }}>
+          <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
             <div className="w-9 h-9 rounded-xl bg-[var(--accent-soft)] text-[var(--accent)] flex items-center justify-center shrink-0">
               <AeroDropMark className="w-5 h-5" />
             </div>
-            <span className="font-semibold text-[17px] tracking-[-0.015em] truncate">
+            <span className="font-semibold text-[16px] sm:text-[17px] tracking-[-0.015em] whitespace-nowrap">
               AeroDrop
             </span>
           </div>
 
-          <div className="flex items-center gap-1.5 sm:gap-2">
+          <div className="flex items-center gap-1 sm:gap-2 shrink-0">
             <button
               type="button"
               onClick={() => onOpenTextComposer('')}
-              className="pressable min-h-[40px] px-3 rounded-xl bg-[var(--bg-secondary)] hover:opacity-90 text-[14px] font-medium text-[var(--label-primary)] flex items-center gap-1.5"
+              aria-label="Send Text or Link"
+              className="pressable min-h-[40px] px-2.5 sm:px-3 rounded-xl bg-[var(--bg-secondary)] hover:opacity-90 text-[14px] font-medium text-[var(--label-primary)] flex items-center gap-1.5"
             >
               <MessageSquarePlus className="w-4 h-4" />
               <span className="hidden sm:inline">Text / Link</span>
@@ -451,7 +481,7 @@ export function DropCanvas({
             <button
               type="button"
               onClick={onOpenDevices}
-              className="pressable min-h-[40px] px-3 rounded-xl bg-[var(--bg-secondary)] hover:opacity-90 text-[14px] font-medium text-[var(--label-primary)] flex items-center gap-1.5"
+              className="pressable min-h-[40px] px-2.5 sm:px-3 rounded-xl bg-[var(--bg-secondary)] hover:opacity-90 text-[14px] font-medium text-[var(--label-primary)] flex items-center gap-1.5"
             >
               <SlidersHorizontal className="w-4 h-4" />
               <span>Devices</span>
@@ -527,13 +557,13 @@ export function DropCanvas({
                   const totalDeviceBytes = activeUploads.reduce((sum, t) => sum + (t.size || 0), 0);
                   const loadedDeviceBytes = activeUploads.reduce((sum, t) => sum + (t.loaded || 0), 0);
                   const devicePercent = isUploadingToDevice
-                    ? totalDeviceBytes > 0
+                    ? totalDeviceBytes > 0 && loadedDeviceBytes > 0
                       ? Math.min(100, Math.round((loadedDeviceBytes / totalDeviceBytes) * 100))
                       : Math.round(
                           activeUploads.reduce((sum, t) => sum + (t.percent || 0), 0) / activeUploads.length
                         )
                     : 0;
-                  const ringRadius = 31;
+                  const ringRadius = 33;
                   const ringCircumference = 2 * Math.PI * ringRadius;
                   const ringOffset = ringCircumference - (devicePercent / 100) * ringCircumference;
 
@@ -572,7 +602,7 @@ export function DropCanvas({
                       }`}
                       style={{ boxShadow: 'var(--shadow-card)' }}
                     >
-                      <div className="relative w-[68px] h-[68px] flex items-center justify-center">
+                      <div className="relative w-[72px] h-[72px] flex items-center justify-center">
                         {isUploadingToDevice && (
                           <svg
                             data-testid={`device-progress-${device.id}`}
@@ -581,24 +611,24 @@ export function DropCanvas({
                             aria-valuemin={0}
                             aria-valuemax={100}
                             aria-valuenow={devicePercent}
-                            className="absolute inset-0 w-[68px] h-[68px] -rotate-90 pointer-events-none"
-                            viewBox="0 0 68 68"
+                            className="absolute inset-0 w-[72px] h-[72px] -rotate-90 pointer-events-none"
+                            viewBox="0 0 72 72"
                           >
                             <circle
-                              cx="34"
-                              cy="34"
+                              cx="36"
+                              cy="36"
                               r={ringRadius}
                               fill="none"
                               stroke="var(--accent-soft)"
-                              strokeWidth="3"
+                              strokeWidth="3.5"
                             />
                             <circle
-                              cx="34"
-                              cy="34"
+                              cx="36"
+                              cy="36"
                               r={ringRadius}
                               fill="none"
                               stroke="var(--accent)"
-                              strokeWidth="3"
+                              strokeWidth="3.5"
                               strokeLinecap="round"
                               strokeDasharray={ringCircumference}
                               strokeDashoffset={ringOffset}
@@ -730,8 +760,8 @@ export function DropCanvas({
         </AnimatePresence>
 
         {devices.length > 0 && selectedDevice && (
-          <div className="mx-auto max-w-xl rounded-2xl liquid-glass px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5" style={{ boxShadow: 'var(--shadow-card)' }}>
-            <div className="min-w-[100px] flex-1">
+          <div className="mx-auto max-w-xl rounded-2xl liquid-glass px-3 sm:px-3.5 py-2.5 flex flex-wrap min-[360px]:flex-nowrap items-center justify-between gap-2 sm:gap-2.5" style={{ boxShadow: 'var(--shadow-card)' }}>
+            <div className="min-w-0 flex-1">
               <div className="text-[11px] font-medium uppercase tracking-wider text-[var(--label-secondary)]">
                 Target
               </div>
@@ -744,7 +774,7 @@ export function DropCanvas({
                 type="button"
                 onClick={handleMobilePaste}
                 aria-label="Paste from clipboard"
-                className="pressable min-h-[42px] px-3 rounded-xl bg-[var(--bg-secondary)] hover:opacity-90 text-[14px] font-medium text-[var(--label-primary)] flex items-center gap-1.5"
+                className="pressable min-h-[42px] px-2.5 sm:px-3 rounded-xl bg-[var(--bg-secondary)] hover:opacity-90 text-[13.5px] sm:text-[14px] font-medium text-[var(--label-primary)] flex items-center gap-1.5"
               >
                 <ClipboardPaste className="w-4 h-4" />
                 <span>Paste</span>
@@ -752,14 +782,14 @@ export function DropCanvas({
               <button
                 type="button"
                 onClick={() => onOpenTextComposer('')}
-                className="pressable min-h-[42px] px-3 rounded-xl bg-[var(--bg-secondary)] hover:opacity-90 text-[14px] font-medium text-[var(--label-primary)]"
+                className="pressable min-h-[42px] px-2.5 sm:px-3 rounded-xl bg-[var(--bg-secondary)] hover:opacity-90 text-[13.5px] sm:text-[14px] font-medium text-[var(--label-primary)]"
               >
                 Text
               </button>
               <button
                 type="button"
                 onClick={() => openPickerForDevice(selectedDevice)}
-                className="pressable min-h-[42px] px-3.5 sm:px-4 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-[14px] font-semibold flex items-center gap-1.5"
+                className="pressable min-h-[42px] px-3 sm:px-4 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-[13.5px] sm:text-[14px] font-semibold flex items-center gap-1.5"
               >
                 <FileUp className="w-4 h-4" />
                 <span className="sm:hidden">Files</span>

@@ -65,13 +65,14 @@ export function DeviceManagerSheet({
   }
 
   function buildConfigJson(device) {
+    const cleanServerUrl = (baseUrl || 'https://drop.example.com').replace(/\/+$/, '');
     const webOrigin =
       typeof window !== 'undefined' && window.location?.origin
         ? window.location.origin
         : 'https://aerodrop.vercel.app';
     return JSON.stringify(
       {
-        ServerUrl: baseUrl || 'https://drop.example.com',
+        ServerUrl: cleanServerUrl,
         WebAppUrl: webOrigin,
         ApiKey: 'REPLACE_WITH_YOUR_API_KEY',
         Topic: device.topic,
@@ -288,7 +289,7 @@ export function DeviceManagerSheet({
                     const isEditing = editingId === device.id;
                     const isDeleting = confirmDeleteId === device.id;
                     const isSetupOpen = setupDeviceId === device.id;
-                    const resolvedServerUrl = baseUrl || 'https://drop.example.com';
+                    const resolvedServerUrl = (baseUrl || 'https://drop.example.com').replace(/\/+$/, '');
                     const configJson = isSetupOpen ? buildConfigJson(device) : '';
 
                     return (
@@ -339,12 +340,12 @@ export function DeviceManagerSheet({
                           </div>
                         ) : (
                           <div>
-                            <div className="flex items-center justify-between gap-2">
+                            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 sm:gap-2">
                               <div className="flex items-center gap-3 min-w-0">
                                 <div className="w-10 h-10 rounded-xl bg-[var(--bg-secondary)] text-[var(--label-primary)] flex items-center justify-center shrink-0">
                                   <DeviceTypeIcon type={device.type} className="w-5 h-5" />
                                 </div>
-                                <div className="min-w-0">
+                                <div className="min-w-0 flex-1">
                                   <div dir="auto" className="font-medium text-[15px] text-[var(--label-primary)] truncate">
                                     {device.name}
                                   </div>
@@ -367,11 +368,11 @@ export function DeviceManagerSheet({
                               </div>
 
                               {isDeleting ? (
-                                <div className="flex items-center gap-1.5 shrink-0">
+                                <div className="flex items-center justify-end gap-1.5 shrink-0">
                                   <button
                                     type="button"
                                     onClick={() => setConfirmDeleteId('')}
-                                    className="pressable min-h-[36px] px-2.5 rounded-lg bg-[var(--bg-secondary)] text-[13px] font-medium"
+                                    className="pressable min-h-[38px] px-3 rounded-lg bg-[var(--bg-secondary)] text-[13px] font-medium"
                                   >
                                     Cancel
                                   </button>
@@ -379,20 +380,20 @@ export function DeviceManagerSheet({
                                     type="button"
                                     disabled={busy}
                                     onClick={() => handleDelete(device.id)}
-                                    className="pressable min-h-[36px] px-3 rounded-lg bg-[var(--danger)] text-white text-[13px] font-semibold"
+                                    className="pressable min-h-[38px] px-3 rounded-lg bg-[var(--danger)] text-white text-[13px] font-semibold"
                                   >
                                     Remove
                                   </button>
                                 </div>
                               ) : (
-                                <div className="flex items-center gap-1 shrink-0">
+                                <div className="flex items-center justify-end gap-1 shrink-0">
                                   <button
                                     type="button"
                                     onClick={() => toggleSetupCard(device)}
                                     aria-expanded={isSetupOpen}
                                     aria-label={`Setup ${device.name}`}
                                     title="Quick Setup Card"
-                                    className={`pressable min-h-[38px] px-2.5 rounded-lg flex items-center gap-1 text-[12px] font-medium ${
+                                    className={`pressable min-h-[40px] px-3 rounded-lg flex items-center gap-1.5 text-[12.5px] font-medium ${
                                       isSetupOpen
                                         ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
                                         : 'text-[var(--label-secondary)] hover:bg-[var(--bg-secondary)] hover:text-[var(--label-primary)]'

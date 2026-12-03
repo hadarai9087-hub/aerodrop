@@ -128,7 +128,7 @@ export async function deleteDevice(baseUrl, token, id) {
   });
 }
 
-export async function sendTextOrUrl({ baseUrl, ntfyAuthHeader, topic, text }) {
+export async function sendTextOrUrl({ baseUrl, ntfyAuthHeader, topic, text, signal }) {
   const url = `${baseUrl}/${encodeURIComponent(topic)}`;
   const res = await fetch(url, {
     method: 'POST',
@@ -138,7 +138,8 @@ export async function sendTextOrUrl({ baseUrl, ntfyAuthHeader, topic, text }) {
       Title: 'AeroDrop Web',
       Tags: 'aerodrop,web'
     },
-    body: text
+    body: text,
+    signal
   });
   if (!res.ok) {
     const err = new Error(`Failed to send message (${res.status})`);
