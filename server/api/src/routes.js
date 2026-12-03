@@ -125,14 +125,19 @@ export function registerRoutes(fastify, { store, config, mintCredentials = mintN
 
     const devices = store.listDevices(excludeType);
 
-    if (format === 'shortcuts') {
+    if (format === 'shortcuts' || format === 'targets') {
       const mapping = {};
+      const targets = [];
       for (const dev of devices) {
         let label = dev.name;
-        if (Object.prototype.hasOwnProperty.call(mapping, label)) {
+        if ((format === 'targets' && label === 'targets') || Object.prototype.hasOwnProperty.call(mapping, label)) {
           label = `${dev.name} (${dev.topic.slice(-4)})`;
         }
         mapping[label] = dev.topic;
+        targets.push(label);
+      }
+      if (format === 'targets') {
+        return { targets, ...mapping };
       }
       return mapping;
     }
