@@ -19,8 +19,10 @@ if (-not (Test-Path $ScriptDir)) { New-Item -ItemType Directory -Path $ScriptDir
 $ConfigFile   = Join-Path $ScriptDir "config.json"
 $StateFile    = Join-Path $ScriptDir "state.json"
 $LocalBase    = if ($PSScriptRoot) { $PSScriptRoot } else { $ScriptDir }
-$BannerScript = if (Test-Path (Join-Path $LocalBase "Show-AirDropBanner.ps1")) { Join-Path $LocalBase "Show-AirDropBanner.ps1" } else { Join-Path $ScriptDir "Show-AirDropBanner.ps1" }
-$PickerScript = if (Test-Path (Join-Path $LocalBase "Show-QuickPicker.ps1")) { Join-Path $LocalBase "Show-QuickPicker.ps1" } else { Join-Path $ScriptDir "Show-QuickPicker.ps1" }
+$BannerScript   = if (Test-Path (Join-Path $LocalBase "Show-AirDropBanner.ps1")) { Join-Path $LocalBase "Show-AirDropBanner.ps1" } else { Join-Path $ScriptDir "Show-AirDropBanner.ps1" }
+$PickerScript   = if (Test-Path (Join-Path $LocalBase "Show-QuickPicker.ps1")) { Join-Path $LocalBase "Show-QuickPicker.ps1" } else { Join-Path $ScriptDir "Show-QuickPicker.ps1" }
+$TrayMenuScript = if (Test-Path (Join-Path $LocalBase "TrayMenu.ps1")) { Join-Path $LocalBase "TrayMenu.ps1" } else { Join-Path $ScriptDir "TrayMenu.ps1" }
+if (Test-Path $TrayMenuScript) { . $TrayMenuScript }
 
 # =========================================================================
 # 1. CLI --send Mode (Single-Instance IPC + 200ms Debounce -> Quick Picker)
@@ -704,17 +706,42 @@ function Create-AirDropIcon {
     $bmp = New-Object System.Drawing.Bitmap 32, 32
     $g = [System.Drawing.Graphics]::FromImage($bmp)
     $g.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
+    $g.PixelOffsetMode = [System.Drawing.Drawing2D.PixelOffsetMode]::HighQuality
 
-    $brush = New-Object System.Drawing.SolidBrush ([System.Drawing.Color]::FromArgb(10, 132, 255))
-    $g.FillEllipse($brush, 2, 2, 28, 28)
+    # Squircle background gradient matching AeroDrop app mark (#0A84FF -> #0055D4)
+    $path = New-Object System.Drawing.Drawing2D.GraphicsPath
+    $path.AddArc(2, 2, 14, 14, 180, 90)
+    $path.AddArc(16, 2, 14, 14, 270, 90)
+    $path.AddArc(16, 16, 14, 14, 0, 90)
+    $path.AddArc(2, 16, 14, 14, 90, 90)
+    $path.CloseFigure()
 
-    $pen = New-Object System.Drawing.Pen ([System.Drawing.Color]::White, 2.2)
-    $pen.StartCap = [System.Drawing.Drawing2D.LineCap]::Round
-    $pen.EndCap = [System.Drawing.Drawing2D.LineCap]::Round
-    $g.DrawArc($pen, 6, 6, 20, 20, 205, 130)
-    $g.DrawArc($pen, 9, 9, 14, 14, 205, 130)
+    $rect = New-Object System.Drawing.RectangleF(2, 2, 28, 28)
+    $grad = New-Object System.Drawing.Drawing2D.LinearGradientBrush(
+        $rect,
+        [System.Drawing.Color]::FromArgb(10, 132, 255),
+        [System.Drawing.Color]::FromArgb(0, 85, 212),
+        45.0
+    )
+    $g.FillPath($grad, $path)
 
-    $g.FillEllipse([System.Drawing.Brushes]::White, 14, 19, 4, 4)
+    $penOuter = New-Object System.Drawing.Pen ([System.Drawing.Color]::FromArgb(212, 255, 255, 255), 1.9)
+    $penOuter.StartCap = [System.Drawing.Drawing2D.LineCap]::Round
+    $penOuter.EndCap   = [System.Drawing.Drawing2D.LineCap]::Round
+
+    $penInner = New-Object System.Drawing.Pen ([System.Drawing.Color]::White, 1.9)
+    $penInner.StartCap = [System.Drawing.Drawing2D.LineCap]::Round
+    $penInner.EndCap   = [System.Drawing.Drawing2D.LineCap]::Round
+
+    $g.DrawArc($penOuter, 4.1, 9.1, 23.8, 23.8, 225, 90)
+    $g.DrawArc($penInner, 7.8, 12.8, 16.4, 16.4, 225, 90)
+    $g.DrawArc($penInner, 11.5, 16.5, 9.0, 9.0, 225, 90)
+    $g.FillEllipse([System.Drawing.Brushes]::White, 14.3, 19.3, 3.4, 3.4)
+
+    $penOuter.Dispose()
+    $penInner.Dispose()
+    $grad.Dispose()
+    $path.Dispose()
     $g.Dispose()
 
     return [System.Drawing.Icon]::FromHandle($bmp.GetHicon())
@@ -859,23 +886,27 @@ function Format-TrayStatus([string]$rawCode) {
     return $full
 }
 
-# Hidden WinForms marshal control for zero-CPU event loop
+# Hidden WinForms marshal control + WPF Dispatcher for zero-CPU event loop
 $syncControl = New-Object System.Windows.Forms.Control
 $syncControl.CreateControl()
+$script:uiDispatcher = [System.Windows.Threading.Dispatcher]::CurrentDispatcher
 
 $notifyIcon = New-Object System.Windows.Forms.NotifyIcon
 $notifyIcon.Icon = Create-AirDropIcon
 $notifyIcon.Text = Format-TrayStatus "Starting"
 $notifyIcon.Visible = $true
 
-$contextMenu = New-Object System.Windows.Forms.ContextMenu
-$headerItem = New-Object System.Windows.Forms.MenuItem(Format-TrayStatus "Active")
-$headerItem.Enabled = $false
-$contextMenu.MenuItems.Add($headerItem) | Out-Null
-$contextMenu.MenuItems.Add("-") | Out-Null
+function Update-TrayTooltip {
+    if (-not $script:config.ServerUrl -or -not $script:config.Topic -or -not $script:config.ApiKey) {
+        $notifyIcon.Text = Get-UiText "MissingCfgTip"
+    } else {
+        $notifyIcon.Text = Format-TrayStatus $script:lastStatusRaw
+    }
+}
 
-$sendFilesItem = New-Object System.Windows.Forms.MenuItem((Get-UiText "SendFiles"))
-$sendFilesItem.Add_Click({
+$script:engine = $null
+
+$actionSendFiles = {
     $ofd = New-Object System.Windows.Forms.OpenFileDialog
     $ofd.Title = Get-UiText "ChooseFiles"
     $ofd.Multiselect = $true
@@ -889,27 +920,19 @@ $sendFilesItem.Add_Click({
         $psi.UseShellExecute = $false
         [System.Diagnostics.Process]::Start($psi) | Out-Null
     }
-})
-$contextMenu.MenuItems.Add($sendFilesItem) | Out-Null
+}
 
-$manageWebItem = New-Object System.Windows.Forms.MenuItem((Get-UiText "ManageWeb"))
-$manageWebItem.Add_Click({
+$actionManageWeb = {
     $url = if ($script:config.WebAppUrl) { $script:config.WebAppUrl } else { $script:config.ServerUrl }
     if ($url) { Start-Process $url }
-})
-$contextMenu.MenuItems.Add($manageWebItem) | Out-Null
+}
 
-$contextMenu.MenuItems.Add("-") | Out-Null
-
-$currentDirItem = New-Object System.Windows.Forms.MenuItem(((Get-UiText "SavePath") -f (Get-DirDisplay $script:config.SaveDirectory)))
-$currentDirItem.Add_Click({
+$actionOpenFolder = {
     $dir = if (Test-Path $script:config.SaveDirectory) { $script:config.SaveDirectory } else { $defaultDownloads }
     Start-Process explorer.exe $dir
-})
-$contextMenu.MenuItems.Add($currentDirItem) | Out-Null
+}
 
-$changeFolderItem = New-Object System.Windows.Forms.MenuItem((Get-UiText "ChangeFolder"))
-$changeFolderItem.Add_Click({
+$actionChangeFolder = {
     $fbd = New-Object System.Windows.Forms.FolderBrowserDialog
     $fbd.Description = Get-UiText "FolderPrompt"
     $fbd.SelectedPath = $script:config.SaveDirectory
@@ -922,107 +945,43 @@ $changeFolderItem.Add_Click({
     if ($fbd.ShowDialog($topForm) -eq [System.Windows.Forms.DialogResult]::OK) {
         $script:config.SaveDirectory = $fbd.SelectedPath
         Save-Config
-        $currentDirItem.Text = (Get-UiText "SavePath") -f (Get-DirDisplay $fbd.SelectedPath)
         $notifyIcon.ShowBalloonTip(3000, "AeroDrop", "$(Get-UiText 'FolderUpdated')`n$($fbd.SelectedPath)", [System.Windows.Forms.ToolTipIcon]::Info)
     }
     $topForm.Dispose()
-})
-$contextMenu.MenuItems.Add($changeFolderItem) | Out-Null
-
-$resetDirItem = New-Object System.Windows.Forms.MenuItem((Get-UiText "ResetDir"))
-$resetDirItem.Add_Click({
-    $script:config.SaveDirectory = $defaultDownloads
-    Save-Config
-    $currentDirItem.Text = (Get-UiText "SavePath") -f (Get-DirDisplay $defaultDownloads)
-})
-$contextMenu.MenuItems.Add($resetDirItem) | Out-Null
-
-$contextMenu.MenuItems.Add("-") | Out-Null
-
-$askItem = New-Object System.Windows.Forms.MenuItem((Get-UiText "AskEveryTime"))
-$askItem.Checked = [bool]$script:config.AskEveryTime
-$askItem.Add_Click({
-    $script:config.AskEveryTime = -not $script:config.AskEveryTime
-    $askItem.Checked = $script:config.AskEveryTime
-    Save-Config
-})
-$contextMenu.MenuItems.Add($askItem) | Out-Null
-
-$openFolderItem = New-Object System.Windows.Forms.MenuItem((Get-UiText "OpenFolder"))
-$openFolderItem.Add_Click({
-    $dir = if (Test-Path $script:config.SaveDirectory) { $script:config.SaveDirectory } else { $defaultDownloads }
-    Start-Process explorer.exe $dir
-})
-$contextMenu.MenuItems.Add($openFolderItem) | Out-Null
-
-$langMenuItem = New-Object System.Windows.Forms.MenuItem((Get-UiText "LanguageMenu"))
-$langEnItem = New-Object System.Windows.Forms.MenuItem("English")
-$langEnItem.RadioCheck = $true
-$langEnItem.Checked = ($script:config.Language -ne "he")
-$langHeItem = New-Object System.Windows.Forms.MenuItem("עברית (Hebrew)")
-$langHeItem.RadioCheck = $true
-$langHeItem.Checked = ($script:config.Language -eq "he")
-
-function Update-TrayLanguage {
-    $langEnItem.Checked   = ($script:config.Language -ne "he")
-    $langHeItem.Checked   = ($script:config.Language -eq "he")
-    $sendFilesItem.Text   = Get-UiText "SendFiles"
-    $manageWebItem.Text   = Get-UiText "ManageWeb"
-    $currentDirItem.Text  = (Get-UiText "SavePath") -f (Get-DirDisplay $script:config.SaveDirectory)
-    $changeFolderItem.Text = Get-UiText "ChangeFolder"
-    $resetDirItem.Text    = Get-UiText "ResetDir"
-    $askItem.Text         = Get-UiText "AskEveryTime"
-    $openFolderItem.Text  = Get-UiText "OpenFolder"
-    $langMenuItem.Text    = Get-UiText "LanguageMenu"
-    $exitItem.Text        = Get-UiText "Exit"
-    if (-not $script:config.ServerUrl -or -not $script:config.Topic -or -not $script:config.ApiKey) {
-        $notifyIcon.Text = Get-UiText "MissingCfgTip"
-        $headerItem.Text = Get-UiText "MissingCfgHdr"
-    } else {
-        $formatted = Format-TrayStatus $script:lastStatusRaw
-        $notifyIcon.Text = $formatted
-        $headerItem.Text = $formatted
-    }
 }
 
-$langEnItem.Add_Click({
-    $script:config.Language = "en"
+$actionResetFolder = {
+    $script:config.SaveDirectory = $defaultDownloads
     Save-Config
-    Update-TrayLanguage
-})
-$langHeItem.Add_Click({
-    $script:config.Language = "he"
-    Save-Config
-    Update-TrayLanguage
-})
-$langMenuItem.MenuItems.Add($langEnItem) | Out-Null
-$langMenuItem.MenuItems.Add($langHeItem) | Out-Null
-$contextMenu.MenuItems.Add($langMenuItem) | Out-Null
+}
 
-$contextMenu.MenuItems.Add("-") | Out-Null
-
-$script:engine = $null
-$appContext = New-Object System.Windows.Forms.ApplicationContext
-
-$exitItem = New-Object System.Windows.Forms.MenuItem((Get-UiText "Exit"))
-$exitItem.Add_Click({
+$actionQuitApp = {
     if ($script:engine) { try { $script:engine.Dispose() } catch {} }
     $notifyIcon.Visible = $false
     $notifyIcon.Dispose()
-    $appContext.ExitThread()
-})
-$contextMenu.MenuItems.Add($exitItem) | Out-Null
+    $script:uiDispatcher.BeginInvokeShutdown([System.Windows.Threading.DispatcherPriority]::Background)
+}
 
-$contextMenu.Add_Popup({
-    Update-TrayLanguage
-    $askItem.Checked = [bool]$script:config.AskEveryTime
-    $manageWebItem.Enabled = [bool]($script:config.WebAppUrl -or $script:config.ServerUrl)
-})
+$listenerPath = if ($PSCommandPath) { $PSCommandPath } else { Join-Path $ScriptDir "AirDrop-Listener.ps1" }
 
-$notifyIcon.ContextMenu = $contextMenu
-$notifyIcon.Add_DoubleClick({
-    $dir = if (Test-Path $script:config.SaveDirectory) { $script:config.SaveDirectory } else { $defaultDownloads }
-    Start-Process explorer.exe $dir
+$notifyIcon.Add_MouseUp({
+    param($sender, $e)
+    if ($e.Button -eq [System.Windows.Forms.MouseButtons]::Left -or $e.Button -eq [System.Windows.Forms.MouseButtons]::Right) {
+        if (Get-Command Show-AeroDropTrayMenu -ErrorAction SilentlyContinue) {
+            Show-AeroDropTrayMenu `
+                -AnchorPoint ([System.Windows.Forms.Cursor]::Position) `
+                -ListenerScriptPath $listenerPath `
+                -OnSendFiles $actionSendFiles `
+                -OnManageWeb $actionManageWeb `
+                -OnChangeFolder $actionChangeFolder `
+                -OnResetFolder $actionResetFolder `
+                -OnOpenFolder $actionOpenFolder `
+                -OnLanguageChanged { Update-TrayTooltip } `
+                -OnQuit $actionQuitApp
+        } else {
+            & $actionOpenFolder
+        }
+    }
 })
 
 # Batching queue for multi-item bursts
@@ -1093,9 +1052,7 @@ function Complete-FileArrival([string]$savePath, [string]$subtitle) {
 $onStatusCb = [System.Action[string]]{
     param($statusCode)
     $script:lastStatusRaw = $statusCode
-    $full = Format-TrayStatus $statusCode
-    $notifyIcon.Text = $full
-    $headerItem.Text = $full
+    Update-TrayTooltip
 }
 
 $onMessageCb = [System.Action[string]]{
@@ -1205,7 +1162,6 @@ $clearSinceCb = [System.Action]{ Save-State "" }
 
 if (-not $script:config.ServerUrl -or -not $script:config.Topic -or -not $script:config.ApiKey) {
     $notifyIcon.Text = Get-UiText "MissingCfgTip"
-    $headerItem.Text = Get-UiText "MissingCfgHdr"
     $notifyIcon.ShowBalloonTip(5000, "AeroDrop", "$(Get-UiText 'MissingCfgBody')`n$ConfigFile", [System.Windows.Forms.ToolTipIcon]::Warning)
 } else {
     $script:engine = [AeroDropEngine]::new(
@@ -1221,7 +1177,7 @@ if (-not $script:config.ServerUrl -or -not $script:config.Topic -or -not $script
     $script:engine.Start()
 }
 
-[System.Windows.Forms.Application]::Run($appContext)
+[System.Windows.Threading.Dispatcher]::Run()
 
 if ($script:engine) { try { $script:engine.Dispose() } catch {} }
 try { $listenerMutex.ReleaseMutex() } catch {}

@@ -10,6 +10,7 @@ if not exist "%TARGET%" mkdir "%TARGET%"
 
 echo [*] Copying client scripts to: %TARGET%
 copy /y "%~dp0AirDrop-Listener.ps1" "%TARGET%\" >nul
+copy /y "%~dp0TrayMenu.ps1" "%TARGET%\" >nul
 copy /y "%~dp0Show-AirDropBanner.ps1" "%TARGET%\" >nul
 copy /y "%~dp0Show-QuickPicker.ps1" "%TARGET%\" >nul
 copy /y "%~dp0Install-ContextMenu.ps1" "%TARGET%\" >nul

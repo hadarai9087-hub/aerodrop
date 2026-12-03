@@ -58,6 +58,7 @@ try {
 
     $winFiles = @(
         'AirDrop-Listener.ps1',
+        'TrayMenu.ps1',
         'Show-AirDropBanner.ps1',
         'Show-QuickPicker.ps1',
         'Install-ContextMenu.ps1',
