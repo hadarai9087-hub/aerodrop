@@ -18,7 +18,9 @@ param(
 
     [string]$SaveDirectory = '',
 
-    [string]$RepoArchiveUrl = 'https://github.com/hadarai9087-hub/aerodrop/archive/refs/heads/main.zip'
+    [string]$RepoArchiveUrl = 'https://github.com/hadarai9087-hub/aerodrop/archive/refs/heads/main.zip',
+
+    [switch]$DirectMenu
 )
 
 $ErrorActionPreference = 'Stop'
@@ -130,7 +132,9 @@ $lnk.Save()
 
 $ctxScript = Join-Path $dest 'Install-ContextMenu.ps1'
 if (Test-Path $ctxScript) {
-    & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $ctxScript
+    $ctxArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $ctxScript)
+    if ($DirectMenu) { $ctxArgs += '-DirectMenu' }
+    & powershell.exe @ctxArgs
 }
 
 Write-Host '[5/5] Starting AeroDrop background listener...' -ForegroundColor Cyan

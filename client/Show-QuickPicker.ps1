@@ -242,11 +242,16 @@ $xaml = @"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="AeroDrop Send" Width="400" SizeToContent="Height" MaxHeight="560"
         WindowStyle="None" AllowsTransparency="True" Background="Transparent"
-        Topmost="True" ShowInTaskbar="True" WindowStartupLocation="CenterScreen">
-    <Border Background="$bgSurface" CornerRadius="16" BorderBrush="$borderColor" BorderThickness="1" Margin="14">
-        <Border.Effect>
-            <DropShadowEffect BlurRadius="26" ShadowDepth="6" Opacity="0.42" Color="#000000"/>
-        </Border.Effect>
+        Topmost="True" ShowInTaskbar="True" WindowStartupLocation="CenterScreen"
+        UseLayoutRounding="True" SnapsToDevicePixels="True"
+        TextOptions.TextFormattingMode="Display" TextOptions.TextRenderingMode="ClearType">
+    <Grid>
+        <Border Background="$bgSurface" CornerRadius="16" Margin="14">
+            <Border.Effect>
+                <DropShadowEffect BlurRadius="26" ShadowDepth="6" Opacity="0.42" Color="#000000"/>
+            </Border.Effect>
+        </Border>
+        <Border Background="$bgSurface" CornerRadius="16" BorderBrush="$borderColor" BorderThickness="1" Margin="14">
         <Grid Margin="18">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
@@ -340,6 +345,7 @@ $xaml = @"
             </Grid>
         </Grid>
     </Border>
+    </Grid>
 </Window>
 "@
 
@@ -421,7 +427,7 @@ function Start-NextUpload([int]$idx) {
         $script:ui.CancelBtn.Visibility = [System.Windows.Visibility]::Collapsed
 
         $closeTimer = New-Object System.Windows.Threading.DispatcherTimer
-        $closeTimer.Interval = [TimeSpan]::FromMilliseconds(750)
+        $closeTimer.Interval = [TimeSpan]::FromMilliseconds(1050)
         $closeTimer.Add_Tick({
             param($s, $e)
             $s.Stop()
@@ -628,12 +634,22 @@ $window.Add_Loaded({
                 $nameBlock.Text = $dev.name; $nameBlock.FontSize = 14; $nameBlock.FontWeight = [System.Windows.FontWeights]::SemiBold
                 $nameBlock.TextTrimming = [System.Windows.TextTrimming]::CharacterEllipsis
                 $nameBlock.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString($textPrimary)
+                $deviceTypeMap = @{
+                    iphone  = "iPhone"
+                    ipad    = "iPad"
+                    android = "Android"
+                    mac     = "Mac"
+                    windows = "Windows"
+                    web     = "Web"
+                }
+                $typeKey = ([string]$dev.type).Trim().ToLowerInvariant()
                 $typeBlock = New-Object System.Windows.Controls.TextBlock
-                $typeStr = [string]$dev.type
-                $typeBlock.Text = if ($typeStr.Length -gt 1) {
-                    $typeStr.Substring(0,1).ToUpper() + $typeStr.Substring(1)
-                } elseif ($typeStr.Length -eq 1) {
-                    $typeStr.ToUpper()
+                $typeBlock.Text = if ($deviceTypeMap.ContainsKey($typeKey)) {
+                    $deviceTypeMap[$typeKey]
+                } elseif ($typeKey.Length -gt 1) {
+                    $typeKey.Substring(0,1).ToUpper() + $typeKey.Substring(1)
+                } elseif ($typeKey.Length -eq 1) {
+                    $typeKey.ToUpper()
                 } else {
                     "Device"
                 }
