@@ -1,5 +1,5 @@
 ﻿# TrayMenu.ps1
-# Custom Apple Liquid Glass WPF Popover Menu for AeroDrop Windows Tray
+# Crisp Apple / Win11 Acrylic Tray Popover for AeroDrop
 
 $script:trayWindow = $null
 $script:trayLastClosedUtc = [DateTime]::MinValue
@@ -12,8 +12,66 @@ using System.Runtime.InteropServices;
 
 public static class AeroDropTrayWin32
 {
+    [StructLayout(LayoutKind.Sequential)]
+    public struct POINT { public int X; public int Y; }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct RECT { public int Left; public int Top; public int Right; public int Bottom; }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct APPBARDATA
+    {
+        public int cbSize;
+        public IntPtr hWnd;
+        public int uCallbackMessage;
+        public int uEdge;
+        public RECT rc;
+        public IntPtr lParam;
+    }
+
     [DllImport("user32.dll")]
     public static extern bool SetForegroundWindow(IntPtr hWnd);
+
+    [DllImport("user32.dll")]
+    public static extern IntPtr MonitorFromPoint(POINT pt, int dwFlags);
+
+    [DllImport("shcore.dll")]
+    public static extern int GetDpiForMonitor(IntPtr hmonitor, int dpiType, out uint dpiX, out uint dpiY);
+
+    [DllImport("shell32.dll")]
+    public static extern IntPtr SHAppBarMessage(int dwMessage, ref APPBARDATA pData);
+
+    [DllImport("dwmapi.dll")]
+    public static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
+
+    public static double GetDpiScaleForPoint(int x, int y)
+    {
+        try
+        {
+            var pt = new POINT { X = x, Y = y };
+            IntPtr mon = MonitorFromPoint(pt, 2); // MONITOR_DEFAULTTONEAREST
+            if (mon != IntPtr.Zero)
+            {
+                uint dx, dy;
+                if (GetDpiForMonitor(mon, 0, out dx, out dy) == 0 && dx > 0)
+                {
+                    return dx / 96.0;
+                }
+            }
+        }
+        catch {}
+        return 1.0;
+    }
+
+    public static bool TryGetTaskbar(out RECT rect, out int edge)
+    {
+        var abd = new APPBARDATA();
+        abd.cbSize = Marshal.SizeOf(typeof(APPBARDATA));
+        IntPtr res = SHAppBarMessage(5, ref abd); // ABM_GETTASKBARPOS
+        rect = abd.rc;
+        edge = abd.uEdge;
+        return res != IntPtr.Zero;
+    }
 }
 '@
 }
@@ -69,6 +127,66 @@ function Close-AeroDropTrayMenu {
     $script:trayCtx = $null
 }
 
+function Get-AeroDropDirShort([string]$path) {
+    if (-not $path) { return "Downloads" }
+    $leaf = Split-Path $path -Leaf
+    if ([string]::IsNullOrWhiteSpace($leaf)) { return $path }
+    return $leaf
+}
+
+function Resolve-TrayMenuBounds {
+    param(
+        [System.Drawing.Point]$AnchorPoint,
+        [double]$WinW,
+        [double]$WinH
+    )
+
+    $dpiScale = [AeroDropTrayWin32]::GetDpiScaleForPoint($AnchorPoint.X, $AnchorPoint.Y)
+    $screen = [System.Windows.Forms.Screen]::FromPoint($AnchorPoint)
+    $wa = $screen.WorkingArea
+    $bd = $screen.Bounds
+    $waLeft   = $wa.Left / $dpiScale
+    $waTop    = $wa.Top / $dpiScale
+    $waRight  = $wa.Right / $dpiScale
+    $waBottom = $wa.Bottom / $dpiScale
+    $curX     = $AnchorPoint.X / $dpiScale
+    $curY     = $AnchorPoint.Y / $dpiScale
+
+    # Reliable taskbar edge detection comparing Screen.Bounds vs WorkingArea (works even when SHAppBarMessage fails)
+    $tbBottom = ($wa.Bottom -lt $bd.Bottom)
+    $tbTop    = ($wa.Top -gt $bd.Top)
+    $tbLeft   = ($wa.Left -gt $bd.Left)
+    $tbRight  = ($wa.Right -lt $bd.Right)
+    if (-not ($tbBottom -or $tbTop -or $tbLeft -or $tbRight)) { $tbBottom = $true }
+
+    $margin = 10.0
+    $isRightHalf = ($curX -ge ($waLeft + (($waRight - $waLeft) / 2.0)))
+
+    if ($tbTop) {
+        $inTaskbar = ($AnchorPoint.Y -le $wa.Top)
+        $left = if ($inTaskbar) { $curX - ($WinW / 2.0) } elseif ($isRightHalf) { $waRight - $WinW - $margin } else { $waLeft + $margin }
+        $top  = $waTop + $margin
+    } elseif ($tbLeft) {
+        $left = $waLeft + $margin
+        $top  = $waBottom - $WinH - $margin
+    } elseif ($tbRight) {
+        $left = $waRight - $WinW - $margin
+        $top  = $waBottom - $WinH - $margin
+    } else {
+        # Bottom taskbar: pinned tray icons align horizontally to cursor X; overflow flyout anchors cleanly at tray corner
+        $inTaskbar = ($AnchorPoint.Y -ge $wa.Bottom)
+        $left = if ($inTaskbar) { $curX - ($WinW / 2.0) } elseif ($isRightHalf) { $waRight - $WinW - $margin } else { $waLeft + $margin }
+        $top  = $waBottom - $WinH - $margin
+    }
+
+    if (($left + $WinW) -gt ($waRight - $margin)) { $left = $waRight - $WinW - $margin }
+    if ($left -lt ($waLeft + $margin))            { $left = $waLeft + $margin }
+    if (($top + $WinH) -gt ($waBottom - $margin)) { $top = $waBottom - $WinH - $margin }
+    if ($top -lt ($waTop + $margin))              { $top = $waTop + $margin }
+
+    return @{ Left = $left; Top = $top }
+}
+
 function Show-AeroDropTrayMenu {
     param(
         [System.Drawing.Point]$AnchorPoint,
@@ -97,335 +215,344 @@ function Show-AeroDropTrayMenu {
         if ($themeVal -eq 1) { $isLight = $true }
     } catch {}
 
-    # Liquid Glass palette harmonized with AeroDrop Web App & Windows Light/Dark
-    $glassBg       = if ($isLight) { "#F2F7F7FA" } else { "#EE18181C" }
-    $glassBorder   = if ($isLight) { "#22000000" } else { "#2AFFFFFF" }
-    $cardBg        = if ($isLight) { "#0C000000" } else { "#18FFFFFF" }
-    $cardHover     = if ($isLight) { "#16000000" } else { "#26FFFFFF" }
-    $dividerColor  = if ($isLight) { "#14000000" } else { "#18FFFFFF" }
+    $winBuild = [Environment]::OSVersion.Version.Build
+    $useNativeWin11Acrylic = ($winBuild -ge 22621)
+
+    $menuWidth = 268.0
+    $surfaceBg     = if ($useNativeWin11Acrylic) {
+        if ($isLight) { "#CCFFFFFF" } else { "#CC16161A" }
+    } else {
+        if ($isLight) { "#F7F8F8FA" } else { "#F718181C" }
+    }
+    $surfaceBorder = if ($isLight) { "#20000000" } else { "#24FFFFFF" }
+    $rowHover      = if ($isLight) { "#0E000000" } else { "#18FFFFFF" }
+    $dividerColor  = if ($isLight) { "#14000000" } else { "#1CFFFFFF" }
     $textPrimary   = if ($isLight) { "#1D1D1F" } else { "#F5F5F7" }
-    $textSecondary = if ($isLight) { "#5E5E63" } else { "#A1A1A6" }
-    $accentColor   = if ($isLight) { "#0066DC" } else { "#0A84FF" }
-    $accentTint    = if ($isLight) { "#180066DC" } else { "#240A84FF" }
-    $accentHover   = if ($isLight) { "#260066DC" } else { "#360A84FF" }
+    $textSecondary = if ($isLight) { "#55555C" } else { "#AEAEB2" }
+    $textQuit      = if ($isLight) { "#3A3A3C" } else { "#D1D1D6" }
+    $accentColor   = if ($isLight) { "#0066DC" } else { "#3B9BFF" }
+    $switchOnBg    = if ($isLight) { "#0066DC" } else { "#0A84FF" }
     $successColor  = if ($isLight) { "#1F8438" } else { "#30D158" }
-    $successTint   = if ($isLight) { "#1A1F8438" } else { "#2430D158" }
     $warnColor     = if ($isLight) { "#B25000" } else { "#FF9F0A" }
-    $warnTint      = if ($isLight) { "#1AFF9500" } else { "#24FF9F0A" }
     $dangerColor   = if ($isLight) { "#D70015" } else { "#FF453A" }
-    $dangerTint    = if ($isLight) { "#14D70015" } else { "#1FFF453A" }
-    $toggleOffBg   = if ($isLight) { "#28000000" } else { "#3A3A3D" }
-    $segBg         = if ($isLight) { "#12000000" } else { "#14FFFFFF" }
-    $segActiveBg   = if ($isLight) { "#FFFFFF" } else { "#0A84FF" }
-    $segActiveFg   = if ($isLight) { "#1D1D1F" } else { "#FFFFFF" }
+    $dangerHover   = if ($isLight) { "#14D70015" } else { "#22FF453A" }
+    $toggleOffBg   = if ($isLight) { "#30000000" } else { "#424247" }
+    $pillBg        = if ($isLight) { "#10000000" } else { "#16FFFFFF" }
+    $pillActiveBg  = if ($isLight) { "#FFFFFFFF" } else { "#30FFFFFF" }
+
+    $chromeBlock = if ($useNativeWin11Acrylic) {
+        @"
+    <WindowChrome.WindowChrome>
+        <WindowChrome CaptionHeight="0" GlassFrameThickness="-1" ResizeBorderThickness="0"/>
+    </WindowChrome.WindowChrome>
+"@
+    } else { "" }
+
+    $allowsTrans = if ($useNativeWin11Acrylic) { "False" } else { "True" }
+    $outerMargin = if ($useNativeWin11Acrylic) { "0" } else { "10" }
+    $outerRadius = if ($useNativeWin11Acrylic) { "0" } else { "12" }
+    $totalWinW   = if ($useNativeWin11Acrylic) { $menuWidth } else { $menuWidth + 20 }
+
+    $shadowLayer = if (-not $useNativeWin11Acrylic) {
+        @"
+        <Border Background="$surfaceBg" CornerRadius="12" SnapsToDevicePixels="True">
+            <Border.Effect>
+                <DropShadowEffect BlurRadius="18" ShadowDepth="3" Opacity="0.34" Color="#000000"/>
+            </Border.Effect>
+        </Border>
+"@
+    } else { "" }
 
     $xaml = @"
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="AeroDrop Menu" Width="336" SizeToContent="Height"
-        WindowStyle="None" AllowsTransparency="True" Background="Transparent"
-        Topmost="True" ShowInTaskbar="False" WindowStartupLocation="Manual"
-        ResizeMode="NoResize">
-    <Window.Resources>
-        <Storyboard x:Key="PopIn">
-            <DoubleAnimation Storyboard.TargetName="Shell" Storyboard.TargetProperty="Opacity"
-                             From="0" To="1" Duration="0:0:0.15"/>
-            <DoubleAnimation Storyboard.TargetName="ShellTransform" Storyboard.TargetProperty="Y"
-                             From="8" To="0" Duration="0:0:0.19">
-                <DoubleAnimation.EasingFunction>
-                    <CubicEase EasingMode="EaseOut"/>
-                </DoubleAnimation.EasingFunction>
-            </DoubleAnimation>
-            <DoubleAnimation Storyboard.TargetName="ShellScale" Storyboard.TargetProperty="ScaleX"
-                             From="0.97" To="1" Duration="0:0:0.19">
-                <DoubleAnimation.EasingFunction>
-                    <CubicEase EasingMode="EaseOut"/>
-                </DoubleAnimation.EasingFunction>
-            </DoubleAnimation>
-            <DoubleAnimation Storyboard.TargetName="ShellScale" Storyboard.TargetProperty="ScaleY"
-                             From="0.97" To="1" Duration="0:0:0.19">
-                <DoubleAnimation.EasingFunction>
-                    <CubicEase EasingMode="EaseOut"/>
-                </DoubleAnimation.EasingFunction>
-            </DoubleAnimation>
-        </Storyboard>
-    </Window.Resources>
-
-    <Grid Name="Shell" Opacity="0" Margin="14">
-        <Grid.RenderTransform>
-            <TransformGroup>
-                <ScaleTransform x:Name="ShellScale" ScaleX="0.97" ScaleY="0.97" CenterX="154" CenterY="320"/>
-                <TranslateTransform x:Name="ShellTransform" X="0" Y="8"/>
-            </TransformGroup>
-        </Grid.RenderTransform>
-
-        <Border Background="$glassBg" BorderBrush="$glassBorder" BorderThickness="1.1" CornerRadius="18" Padding="14">
-            <Border.Effect>
-                <DropShadowEffect BlurRadius="28" ShadowDepth="6" Opacity="0.48" Color="#000000"/>
-            </Border.Effect>
-
-            <StackPanel>
-                <!-- Header: Updated App Squircle Icon + Device Name + Status Pill -->
-                <Grid Margin="2,2,2,12">
+        Title="AeroDrop" Width="$totalWinW" SizeToContent="Height"
+        WindowStyle="None" AllowsTransparency="$allowsTrans" Background="Transparent"
+        Topmost="True" ShowInTaskbar="False" WindowStartupLocation="Manual" ResizeMode="NoResize"
+        TextOptions.TextFormattingMode="Display" TextOptions.TextRenderingMode="ClearType"
+        UseLayoutRounding="True" SnapsToDevicePixels="True">
+$chromeBlock
+    <Grid Name="RootGrid" Margin="$outerMargin">
+$shadowLayer
+        <Border Background="$surfaceBg" BorderBrush="$surfaceBorder" BorderThickness="1" CornerRadius="$outerRadius">
+            <StackPanel Name="ContentStack">
+                <!-- Header -->
+                <Grid Margin="13,11,13,10">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto"/>
                         <ColumnDefinition Width="*"/>
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
 
-                    <Border Width="38" Height="38" CornerRadius="10">
+                    <Border Width="28" Height="28" CornerRadius="7" VerticalAlignment="Center">
                         <Border.Background>
                             <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
                                 <GradientStop Color="#0A84FF" Offset="0"/>
                                 <GradientStop Color="#0055D4" Offset="1"/>
                             </LinearGradientBrush>
                         </Border.Background>
-                        <Viewbox Width="23" Height="23" HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <Viewbox Width="18" Height="18" HorizontalAlignment="Center" VerticalAlignment="Center">
                             <Canvas Width="32" Height="32">
                                 <Ellipse Canvas.Left="13.8" Canvas.Top="18.2" Width="4.4" Height="4.4" Fill="White"/>
-                                <Path Stroke="White" StrokeThickness="2.4" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M11.4,17.2 A5.8,5.8 0 0 1 20.6,17.2"/>
-                                <Path Stroke="White" StrokeThickness="2.4" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M7.9,13.9 A10.5,10.5 0 0 1 24.1,13.9"/>
-                                <Path Stroke="White" StrokeThickness="2.4" Opacity="0.82" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M4.6,10.6 A15,15 0 0 1 27.4,10.6"/>
+                                <Path Stroke="White" StrokeThickness="2.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M11.4,17.2 A5.8,5.8 0 0 1 20.6,17.2"/>
+                                <Path Stroke="White" StrokeThickness="2.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M7.9,13.9 A10.5,10.5 0 0 1 24.1,13.9"/>
+                                <Path Stroke="White" StrokeThickness="2.5" Opacity="0.82" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M4.6,10.6 A15,15 0 0 1 27.4,10.6"/>
                             </Canvas>
                         </Viewbox>
                     </Border>
 
-                    <StackPanel Grid.Column="1" Margin="11,0,8,0" VerticalAlignment="Center">
-                        <TextBlock Text="AeroDrop" FontSize="15" FontWeight="SemiBold" Foreground="$textPrimary" FontFamily="Segoe UI Variable Display, Segoe UI"/>
-                        <TextBlock Name="DeviceNameText" Text="" FontSize="12" Foreground="$textSecondary" FontFamily="Segoe UI" TextTrimming="CharacterEllipsis"/>
+                    <StackPanel Grid.Column="1" Margin="10,0,8,0" VerticalAlignment="Center">
+                        <TextBlock Text="AeroDrop" FontSize="13.5" FontWeight="SemiBold" Foreground="$textPrimary" FontFamily="Segoe UI Variable Text, Segoe UI"/>
+                        <TextBlock Name="DeviceNameText" Text="" FontSize="11.5" Foreground="$textSecondary" FontFamily="Segoe UI" TextTrimming="CharacterEllipsis"/>
                     </StackPanel>
 
-                    <Border Name="StatusBadge" Grid.Column="2" CornerRadius="11" Padding="9,4" VerticalAlignment="Center" Background="$successTint">
-                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                            <Ellipse Name="StatusDot" Width="7" Height="7" Fill="$successColor" VerticalAlignment="Center" Margin="0,1,6,0"/>
-                            <TextBlock Name="StatusBadgeText" Text="Connected" FontSize="11.5" FontWeight="SemiBold" Foreground="$successColor" FontFamily="Segoe UI"/>
-                        </StackPanel>
-                    </Border>
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Ellipse Name="StatusDot" Width="6" Height="6" Fill="$successColor" VerticalAlignment="Center" Margin="0,1,5,0"/>
+                        <TextBlock Name="StatusBadgeText" Text="Connected" FontSize="11.5" Foreground="$textSecondary" FontFamily="Segoe UI" VerticalAlignment="Center"/>
+                    </StackPanel>
                 </Grid>
 
-                <!-- Primary Quick Actions -->
-                <Grid Margin="0,0,0,10">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="8"/>
-                        <ColumnDefinition Width="*"/>
-                    </Grid.ColumnDefinitions>
+                <Border Height="1" Background="$dividerColor"/>
 
-                    <Button Name="SendFilesBtn" Grid.Column="0" Height="42" Cursor="Hand" BorderThickness="0">
+                <!-- Primary Menu Actions -->
+                <StackPanel Margin="5,5">
+                    <Button Name="SendFilesBtn" Height="32" Cursor="Hand" BorderThickness="0" HorizontalContentAlignment="Stretch" Background="Transparent">
                         <Button.Template>
                             <ControlTemplate TargetType="Button">
-                                <Border Name="Bg" Background="$accentTint" BorderBrush="$glassBorder" BorderThickness="0.8" CornerRadius="12" Padding="10,0">
-                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
-                                        <Viewbox Width="15" Height="15" Margin="0,0,7,0">
+                                <Border Name="RowBg" CornerRadius="6" Padding="9,0" Background="Transparent">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="22"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Viewbox Width="14" Height="14" HorizontalAlignment="Left" VerticalAlignment="Center">
                                             <Canvas Width="24" Height="24">
                                                 <Path Stroke="$accentColor" StrokeThickness="2.1" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M12,17 V4 M7,9 L12,4 L17,9 M4,17 V19 A2,2 0 0 0 6,21 H18 A2,2 0 0 0 20,19 V17"/>
                                             </Canvas>
                                         </Viewbox>
-                                        <TextBlock Name="SendFilesLabel" Text="Send Files" FontSize="12.5" FontWeight="SemiBold" Foreground="$accentColor" FontFamily="Segoe UI"/>
-                                    </StackPanel>
+                                        <TextBlock Name="SendFilesLabel" Grid.Column="1" Text="Send Files..." FontSize="13" FontWeight="SemiBold" Foreground="$textPrimary" VerticalAlignment="Center" FontFamily="Segoe UI"/>
+                                    </Grid>
                                 </Border>
                                 <ControlTemplate.Triggers>
                                     <Trigger Property="IsMouseOver" Value="True">
-                                        <Setter TargetName="Bg" Property="Background" Value="$accentHover"/>
+                                        <Setter TargetName="RowBg" Property="Background" Value="$rowHover"/>
                                     </Trigger>
                                 </ControlTemplate.Triggers>
                             </ControlTemplate>
                         </Button.Template>
                     </Button>
 
-                    <Button Name="ManageWebBtn" Grid.Column="2" Height="42" Cursor="Hand" BorderThickness="0">
+                    <Button Name="ManageWebBtn" Height="32" Cursor="Hand" BorderThickness="0" HorizontalContentAlignment="Stretch" Background="Transparent">
                         <Button.Template>
                             <ControlTemplate TargetType="Button">
-                                <Border Name="Bg" Background="$cardBg" BorderBrush="$glassBorder" BorderThickness="0.8" CornerRadius="12" Padding="10,0">
-                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
-                                        <Viewbox Width="15" Height="15" Margin="0,0,7,0">
+                                <Border Name="RowBg" CornerRadius="6" Padding="9,0" Background="Transparent">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="22"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Viewbox Width="14" Height="14" HorizontalAlignment="Left" VerticalAlignment="Center">
                                             <Canvas Width="24" Height="24">
-                                                <Path Stroke="$textPrimary" StrokeThickness="1.9" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M12,2 A10,10 0 1 0 12,22 A10,10 0 1 0 12,2 Z M2,12 H22 M12,2 A15,15 0 0 1 12,22 M12,2 A15,15 0 0 0 12,22"/>
+                                                <Path Stroke="$textSecondary" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M12,2 A10,10 0 1 0 12,22 A10,10 0 1 0 12,2 Z M2,12 H22 M12,2 A15,15 0 0 1 12,22 M12,2 A15,15 0 0 0 12,22"/>
                                             </Canvas>
                                         </Viewbox>
-                                        <TextBlock Name="ManageWebLabel" Text="Web App" FontSize="12.5" FontWeight="SemiBold" Foreground="$textPrimary" FontFamily="Segoe UI"/>
-                                    </StackPanel>
+                                        <TextBlock Name="ManageWebLabel" Grid.Column="1" Text="Manage Devices" FontSize="13" Foreground="$textPrimary" VerticalAlignment="Center" FontFamily="Segoe UI"/>
+                                    </Grid>
                                 </Border>
                                 <ControlTemplate.Triggers>
                                     <Trigger Property="IsMouseOver" Value="True">
-                                        <Setter TargetName="Bg" Property="Background" Value="$cardHover"/>
+                                        <Setter TargetName="RowBg" Property="Background" Value="$rowHover"/>
                                     </Trigger>
                                 </ControlTemplate.Triggers>
                             </ControlTemplate>
                         </Button.Template>
                     </Button>
-                </Grid>
 
-                <!-- Save Folder Card -->
-                <Border Background="$cardBg" BorderBrush="$glassBorder" BorderThickness="0.8" CornerRadius="13" Padding="11,10" Margin="0,0,0,10">
-                    <StackPanel>
-                        <Button Name="OpenFolderBtn" Cursor="Hand" BorderThickness="0" HorizontalContentAlignment="Stretch" Background="Transparent">
+                    <Button Name="OpenFolderBtn" Height="32" Cursor="Hand" BorderThickness="0" HorizontalContentAlignment="Stretch" Background="Transparent">
+                        <Button.Template>
+                            <ControlTemplate TargetType="Button">
+                                <Border Name="RowBg" CornerRadius="6" Padding="9,0" Background="Transparent">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="22"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Viewbox Width="14" Height="14" HorizontalAlignment="Left" VerticalAlignment="Center">
+                                            <Canvas Width="24" Height="24">
+                                                <Path Stroke="$textSecondary" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M3,6 A2,2 0 0 1 5,4 H9 L11,7 H19 A2,2 0 0 1 21,9 V18 A2,2 0 0 1 19,20 H5 A2,2 0 0 1 3,18 Z"/>
+                                            </Canvas>
+                                        </Viewbox>
+                                        <TextBlock Name="OpenFolderLabel" Grid.Column="1" Text="Open Save Folder" FontSize="13" Foreground="$textPrimary" VerticalAlignment="Center" FontFamily="Segoe UI"/>
+                                        <TextBlock Name="SaveFolderLeafText" Grid.Column="2" Text="Downloads" FontSize="11.5" Foreground="$textSecondary" VerticalAlignment="Center" MaxWidth="82" TextTrimming="CharacterEllipsis" FontFamily="Segoe UI"/>
+                                    </Grid>
+                                </Border>
+                                <ControlTemplate.Triggers>
+                                    <Trigger Property="IsMouseOver" Value="True">
+                                        <Setter TargetName="RowBg" Property="Background" Value="$rowHover"/>
+                                    </Trigger>
+                                </ControlTemplate.Triggers>
+                            </ControlTemplate>
+                        </Button.Template>
+                    </Button>
+
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <Button Name="ChangeFolderBtn" Grid.Column="0" Height="32" Cursor="Hand" BorderThickness="0" HorizontalContentAlignment="Stretch" Background="Transparent">
                             <Button.Template>
                                 <ControlTemplate TargetType="Button">
-                                    <Border Name="Row" CornerRadius="8" Padding="4,3" Background="Transparent">
+                                    <Border Name="RowBg" CornerRadius="6" Padding="9,0" Background="Transparent">
                                         <Grid>
                                             <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="Auto"/>
+                                                <ColumnDefinition Width="22"/>
                                                 <ColumnDefinition Width="*"/>
-                                                <ColumnDefinition Width="Auto"/>
                                             </Grid.ColumnDefinitions>
-                                            <Viewbox Width="16" Height="16" VerticalAlignment="Center" Margin="0,0,9,0">
+                                            <Viewbox Width="14" Height="14" HorizontalAlignment="Left" VerticalAlignment="Center">
                                                 <Canvas Width="24" Height="24">
-                                                    <Path Stroke="$accentColor" StrokeThickness="1.9" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M3,6 A2,2 0 0 1 5,4 H9 L11,7 H19 A2,2 0 0 1 21,9 V18 A2,2 0 0 1 19,20 H5 A2,2 0 0 1 3,18 Z"/>
+                                                    <Path Stroke="$textSecondary" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M4,21 V14 M4,10 V3 M12,21 V12 M12,8 V3 M20,21 V16 M20,12 V3 M2,14 H6 M10,8 H14 M18,16 H22"/>
                                                 </Canvas>
                                             </Viewbox>
-                                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                                <TextBlock Name="SaveFolderTitle" Text="Save Folder" FontSize="11" FontWeight="SemiBold" Foreground="$textSecondary" FontFamily="Segoe UI"/>
-                                                <TextBlock Name="SaveFolderPathText" Text="" FontSize="12.5" FontWeight="Medium" Foreground="$textPrimary" FontFamily="Segoe UI" TextTrimming="CharacterEllipsis"/>
-                                            </StackPanel>
-                                            <TextBlock Grid.Column="2" Text="↗" FontSize="12" Foreground="$textSecondary" VerticalAlignment="Center" Margin="6,0,0,0"/>
+                                            <TextBlock Name="ChangeFolderLabel" Grid.Column="1" Text="Change Save Folder..." FontSize="13" Foreground="$textPrimary" VerticalAlignment="Center" FontFamily="Segoe UI"/>
                                         </Grid>
                                     </Border>
                                     <ControlTemplate.Triggers>
                                         <Trigger Property="IsMouseOver" Value="True">
-                                            <Setter TargetName="Row" Property="Background" Value="$cardHover"/>
+                                            <Setter TargetName="RowBg" Property="Background" Value="$rowHover"/>
                                         </Trigger>
                                     </ControlTemplate.Triggers>
                                 </ControlTemplate>
                             </Button.Template>
                         </Button>
-
-                        <Grid Margin="0,8,0,0">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="6"/>
-                                <ColumnDefinition Width="*"/>
-                            </Grid.ColumnDefinitions>
-                            <Button Name="ChangeFolderBtn" Grid.Column="0" Height="28" Cursor="Hand" BorderThickness="0">
-                                <Button.Template>
-                                    <ControlTemplate TargetType="Button">
-                                        <Border Name="B" Background="$cardBg" CornerRadius="8">
-                                            <TextBlock Name="ChangeFolderLabel" Text="Change Folder..." FontSize="11.5" FontWeight="Medium" Foreground="$textPrimary" HorizontalAlignment="Center" VerticalAlignment="Center" FontFamily="Segoe UI"/>
-                                        </Border>
-                                        <ControlTemplate.Triggers>
-                                            <Trigger Property="IsMouseOver" Value="True">
-                                                <Setter TargetName="B" Property="Background" Value="$cardHover"/>
-                                            </Trigger>
-                                        </ControlTemplate.Triggers>
-                                    </ControlTemplate>
-                                </Button.Template>
-                            </Button>
-                            <Button Name="ResetFolderBtn" Grid.Column="2" Height="28" Cursor="Hand" BorderThickness="0">
-                                <Button.Template>
-                                    <ControlTemplate TargetType="Button">
-                                        <Border Name="B" Background="$cardBg" CornerRadius="8">
-                                            <TextBlock Name="ResetFolderLabel" Text="Downloads Default" FontSize="11.5" FontWeight="Medium" Foreground="$textSecondary" HorizontalAlignment="Center" VerticalAlignment="Center" FontFamily="Segoe UI"/>
-                                        </Border>
-                                        <ControlTemplate.Triggers>
-                                            <Trigger Property="IsMouseOver" Value="True">
-                                                <Setter TargetName="B" Property="Background" Value="$cardHover"/>
-                                            </Trigger>
-                                        </ControlTemplate.Triggers>
-                                    </ControlTemplate>
-                                </Button.Template>
-                            </Button>
-                        </Grid>
-                    </StackPanel>
-                </Border>
-
-                <!-- Settings Toggles & Language Segmented Switch -->
-                <Border Background="$cardBg" BorderBrush="$glassBorder" BorderThickness="0.8" CornerRadius="13" Padding="12,8" Margin="0,0,0,10">
-                    <StackPanel>
-                        <!-- Launch on Startup Toggle -->
-                        <Button Name="StartupToggleBtn" Height="36" Cursor="Hand" BorderThickness="0" Background="Transparent" HorizontalContentAlignment="Stretch">
+                        <Button Name="ResetFolderBtn" Grid.Column="1" Height="26" Margin="2,0,4,0" Cursor="Hand" BorderThickness="0" Visibility="Collapsed">
                             <Button.Template>
                                 <ControlTemplate TargetType="Button">
-                                    <Grid Background="Transparent">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="Auto"/>
-                                        </Grid.ColumnDefinitions>
-                                        <TextBlock Name="StartupLabel" Text="Launch on Startup" FontSize="13" FontWeight="Medium" Foreground="$textPrimary" VerticalAlignment="Center" FontFamily="Segoe UI"/>
-                                        <Border Name="StartupTrack" Grid.Column="1" Width="38" Height="22" CornerRadius="11" Background="$toggleOffBg" VerticalAlignment="Center">
-                                            <Ellipse Name="StartupKnob" Width="18" Height="18" Fill="White" Margin="2,0" HorizontalAlignment="Left" VerticalAlignment="Center"/>
-                                        </Border>
-                                    </Grid>
+                                    <Border Name="Rbg" CornerRadius="5" Padding="7,0" Background="Transparent">
+                                        <TextBlock Name="ResetFolderLabel" Text="Reset" FontSize="11.5" Foreground="$accentColor" VerticalAlignment="Center" FontFamily="Segoe UI"/>
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="Rbg" Property="Background" Value="$rowHover"/>
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
                                 </ControlTemplate>
                             </Button.Template>
                         </Button>
+                    </Grid>
+                </StackPanel>
 
-                        <Border Height="1" Background="$dividerColor" Margin="0,3"/>
+                <Border Height="1" Background="$dividerColor"/>
 
-                        <!-- Ask Every Time Toggle -->
-                        <Button Name="AskToggleBtn" Height="36" Cursor="Hand" BorderThickness="0" Background="Transparent" HorizontalContentAlignment="Stretch">
-                            <Button.Template>
-                                <ControlTemplate TargetType="Button">
-                                    <Grid Background="Transparent">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="Auto"/>
-                                        </Grid.ColumnDefinitions>
-                                        <TextBlock Name="AskLabel" Text="Ask where to save" FontSize="13" FontWeight="Medium" Foreground="$textPrimary" VerticalAlignment="Center" FontFamily="Segoe UI"/>
-                                        <Border Name="AskTrack" Grid.Column="1" Width="38" Height="22" CornerRadius="11" Background="$toggleOffBg" VerticalAlignment="Center">
-                                            <Ellipse Name="AskKnob" Width="18" Height="18" Fill="White" Margin="2,0" HorizontalAlignment="Left" VerticalAlignment="Center"/>
-                                        </Border>
-                                    </Grid>
-                                </ControlTemplate>
-                            </Button.Template>
-                        </Button>
-
-                        <Border Height="1" Background="$dividerColor" Margin="0,3"/>
-
-                        <!-- Language Segmented Control -->
-                        <Grid Height="38">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
-                            </Grid.ColumnDefinitions>
-                            <TextBlock Name="LanguageLabel" Text="Language" FontSize="13" FontWeight="Medium" Foreground="$textPrimary" VerticalAlignment="Center" FontFamily="Segoe UI"/>
-                            <Border Grid.Column="1" Background="$segBg" CornerRadius="9" Padding="2" VerticalAlignment="Center">
-                                <StackPanel Orientation="Horizontal">
-                                    <Button Name="LangEnBtn" Width="44" Height="24" Cursor="Hand" BorderThickness="0">
-                                        <Button.Template>
-                                            <ControlTemplate TargetType="Button">
-                                                <Border Name="LangEnBg" Background="$segActiveBg" CornerRadius="7">
-                                                    <TextBlock Name="LangEnText" Text="EN" FontSize="11.5" FontWeight="SemiBold" Foreground="$segActiveFg" HorizontalAlignment="Center" VerticalAlignment="Center" FontFamily="Segoe UI"/>
-                                                </Border>
-                                            </ControlTemplate>
-                                        </Button.Template>
-                                    </Button>
-                                    <Button Name="LangHeBtn" Width="54" Height="24" Cursor="Hand" BorderThickness="0" Margin="2,0,0,0">
-                                        <Button.Template>
-                                            <ControlTemplate TargetType="Button">
-                                                <Border Name="LangHeBg" Background="Transparent" CornerRadius="7">
-                                                    <TextBlock Name="LangHeText" Text="עברית" FontSize="11.5" FontWeight="SemiBold" Foreground="$textSecondary" HorizontalAlignment="Center" VerticalAlignment="Center" FontFamily="Segoe UI"/>
-                                                </Border>
-                                            </ControlTemplate>
-                                        </Button.Template>
-                                    </Button>
-                                </StackPanel>
-                            </Border>
-                        </Grid>
-                    </StackPanel>
-                </Border>
-
-                <!-- Footer: Topic chip + Quit -->
-                <Grid Margin="2,0,2,0">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="Auto"/>
-                    </Grid.ColumnDefinitions>
-                    <TextBlock Name="TopicFooterText" Text="" FontSize="11" Foreground="$textSecondary" FontFamily="Consolas, Segoe UI" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-                    <Button Name="QuitBtn" Grid.Column="1" Height="28" Padding="12,0" Cursor="Hand" BorderThickness="0">
+                <!-- Preferences -->
+                <StackPanel Margin="5,5">
+                    <Button Name="StartupToggleBtn" Height="32" Cursor="Hand" BorderThickness="0" HorizontalContentAlignment="Stretch" Background="Transparent">
                         <Button.Template>
                             <ControlTemplate TargetType="Button">
-                                <Border Name="QBg" Background="Transparent" CornerRadius="8" Padding="10,0">
-                                    <TextBlock Name="QuitLabel" Text="Quit" FontSize="12" FontWeight="SemiBold" Foreground="$dangerColor" HorizontalAlignment="Center" VerticalAlignment="Center" FontFamily="Segoe UI"/>
+                                <Border Name="RowBg" CornerRadius="6" Padding="9,0" Background="Transparent">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Name="StartupLabel" Text="Launch at Startup" FontSize="12.5" Foreground="$textPrimary" VerticalAlignment="Center" FontFamily="Segoe UI"/>
+                                        <Border Name="StartupTrack" Grid.Column="1" Width="30" Height="17" CornerRadius="8.5" Background="$toggleOffBg" VerticalAlignment="Center" FlowDirection="LeftToRight">
+                                            <Ellipse Name="StartupKnob" Width="13" Height="13" Fill="White" Margin="2,0" HorizontalAlignment="Left" VerticalAlignment="Center"/>
+                                        </Border>
+                                    </Grid>
                                 </Border>
                                 <ControlTemplate.Triggers>
                                     <Trigger Property="IsMouseOver" Value="True">
-                                        <Setter TargetName="QBg" Property="Background" Value="$dangerTint"/>
+                                        <Setter TargetName="RowBg" Property="Background" Value="$rowHover"/>
                                     </Trigger>
                                 </ControlTemplate.Triggers>
                             </ControlTemplate>
                         </Button.Template>
                     </Button>
-                </Grid>
+
+                    <Button Name="AskToggleBtn" Height="32" Cursor="Hand" BorderThickness="0" HorizontalContentAlignment="Stretch" Background="Transparent">
+                        <Button.Template>
+                            <ControlTemplate TargetType="Button">
+                                <Border Name="RowBg" CornerRadius="6" Padding="9,0" Background="Transparent">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Name="AskLabel" Text="Ask Where to Save" FontSize="12.5" Foreground="$textPrimary" VerticalAlignment="Center" FontFamily="Segoe UI"/>
+                                        <Border Name="AskTrack" Grid.Column="1" Width="30" Height="17" CornerRadius="8.5" Background="$toggleOffBg" VerticalAlignment="Center" FlowDirection="LeftToRight">
+                                            <Ellipse Name="AskKnob" Width="13" Height="13" Fill="White" Margin="2,0" HorizontalAlignment="Left" VerticalAlignment="Center"/>
+                                        </Border>
+                                    </Grid>
+                                </Border>
+                                <ControlTemplate.Triggers>
+                                    <Trigger Property="IsMouseOver" Value="True">
+                                        <Setter TargetName="RowBg" Property="Background" Value="$rowHover"/>
+                                    </Trigger>
+                                </ControlTemplate.Triggers>
+                            </ControlTemplate>
+                        </Button.Template>
+                    </Button>
+
+                    <Grid Height="32" Margin="9,0,9,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Name="LanguageLabel" Text="Language" FontSize="12.5" Foreground="$textPrimary" VerticalAlignment="Center" FontFamily="Segoe UI"/>
+                        <Border Grid.Column="1" Background="$pillBg" CornerRadius="6" Padding="2" VerticalAlignment="Center" FlowDirection="LeftToRight">
+                            <StackPanel Orientation="Horizontal">
+                                <Button Name="LangEnBtn" Width="34" Height="20" Cursor="Hand" BorderThickness="0">
+                                    <Button.Template>
+                                        <ControlTemplate TargetType="Button">
+                                            <Border Name="LangEnBg" Background="$pillActiveBg" CornerRadius="4.5">
+                                                <TextBlock Name="LangEnText" Text="EN" FontSize="11" FontWeight="SemiBold" Foreground="$textPrimary" HorizontalAlignment="Center" VerticalAlignment="Center" FontFamily="Segoe UI"/>
+                                            </Border>
+                                        </ControlTemplate>
+                                    </Button.Template>
+                                </Button>
+                                <Button Name="LangHeBtn" Width="46" Height="20" Cursor="Hand" BorderThickness="0" Margin="2,0,0,0">
+                                    <Button.Template>
+                                        <ControlTemplate TargetType="Button">
+                                            <Border Name="LangHeBg" Background="Transparent" CornerRadius="4.5">
+                                                <TextBlock Name="LangHeText" Text="עברית" FontSize="11" FontWeight="SemiBold" Foreground="$textSecondary" HorizontalAlignment="Center" VerticalAlignment="Center" FontFamily="Segoe UI"/>
+                                            </Border>
+                                        </ControlTemplate>
+                                    </Button.Template>
+                                </Button>
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+                </StackPanel>
+
+                <Border Height="1" Background="$dividerColor"/>
+
+                <!-- Footer Quit Row -->
+                <StackPanel Margin="5,5">
+                    <Button Name="QuitBtn" Height="30" Cursor="Hand" BorderThickness="0" HorizontalContentAlignment="Stretch" Background="Transparent">
+                        <Button.Template>
+                            <ControlTemplate TargetType="Button">
+                                <Border Name="RowBg" CornerRadius="6" Padding="9,0" Background="Transparent">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Name="QuitLabel" Text="Quit AeroDrop" FontSize="12.5" Foreground="$textQuit" VerticalAlignment="Center" FontFamily="Segoe UI"/>
+                                        <TextBlock Name="TopicFooterText" Grid.Column="1" Text="" FontSize="10.5" Foreground="$textSecondary" Opacity="0.72" VerticalAlignment="Center" FlowDirection="LeftToRight" FontFamily="Consolas, Segoe UI"/>
+                                    </Grid>
+                                </Border>
+                                <ControlTemplate.Triggers>
+                                    <Trigger Property="IsMouseOver" Value="True">
+                                        <Setter TargetName="RowBg" Property="Background" Value="$dangerHover"/>
+                                        <Setter TargetName="QuitLabel" Property="Foreground" Value="$dangerColor"/>
+                                    </Trigger>
+                                </ControlTemplate.Triggers>
+                            </ControlTemplate>
+                        </Button.Template>
+                    </Button>
+                </StackPanel>
             </StackPanel>
         </Border>
     </Grid>
@@ -438,21 +565,23 @@ function Show-AeroDropTrayMenu {
 
     $bc = New-Object System.Windows.Media.BrushConverter
     $win.FindName("DeviceNameText").Text = if ($script:config.DeviceName) { $script:config.DeviceName } else { $env:COMPUTERNAME }
-    $win.FindName("TopicFooterText").Text = if ($script:config.Topic) { $script:config.Topic } else { "not configured" }
 
     $script:trayCtx = @{
         Win                = $win
         AnchorPoint        = $AnchorPoint
         ListenerScriptPath = $ListenerScriptPath
+        UseNativeAcrylic   = $useNativeWin11Acrylic
+        IsLight            = $isLight
+        TotalWinW          = $totalWinW
+        EstH               = 295.0
         StartupEnabled     = (Test-AeroDropStartupEnabled)
+        AccentBrush        = $bc.ConvertFromString($switchOnBg)
         SuccessBrush       = $bc.ConvertFromString($successColor)
-        SuccessTintBr      = $bc.ConvertFromString($successTint)
         WarnBrush          = $bc.ConvertFromString($warnColor)
-        WarnTintBr         = $bc.ConvertFromString($warnTint)
         ToggleOffBrush     = $bc.ConvertFromString($toggleOffBg)
-        SegActiveBrush     = $bc.ConvertFromString($segActiveBg)
-        SegActiveText      = $bc.ConvertFromString($segActiveFg)
-        SegIdleText        = $bc.ConvertFromString($textSecondary)
+        PillActiveBrush    = $bc.ConvertFromString($pillActiveBg)
+        TextPrimaryBr      = $bc.ConvertFromString($textPrimary)
+        TextSecondBr       = $bc.ConvertFromString($textSecondary)
         TransparentBr      = [System.Windows.Media.Brushes]::Transparent
         SendFilesBtn       = $win.FindName("SendFilesBtn")
         ManageWebBtn       = $win.FindName("ManageWebBtn")
@@ -464,7 +593,6 @@ function Show-AeroDropTrayMenu {
         LangEnBtn          = $win.FindName("LangEnBtn")
         LangHeBtn          = $win.FindName("LangHeBtn")
         QuitBtn            = $win.FindName("QuitBtn")
-        StatusBadge        = $win.FindName("StatusBadge")
         StatusDot          = $win.FindName("StatusDot")
         StatusBadgeText    = $win.FindName("StatusBadgeText")
         LanguageLabel      = $win.FindName("LanguageLabel")
@@ -481,54 +609,53 @@ function Show-AeroDropTrayMenu {
         $c = $script:trayCtx
         if (-not $c) { return }
         $isHe = ($script:config.Language -eq "he")
+        $c.Win.FindName("ContentStack").FlowDirection = if ($isHe) { [System.Windows.FlowDirection]::RightToLeft } else { [System.Windows.FlowDirection]::LeftToRight }
 
         $sendLbl  = $c.SendFilesBtn.Template.FindName("SendFilesLabel", $c.SendFilesBtn)
         $webLbl   = $c.ManageWebBtn.Template.FindName("ManageWebLabel", $c.ManageWebBtn)
-        $dirTitle = $c.OpenFolderBtn.Template.FindName("SaveFolderTitle", $c.OpenFolderBtn)
-        $dirPath  = $c.OpenFolderBtn.Template.FindName("SaveFolderPathText", $c.OpenFolderBtn)
+        $openLbl  = $c.OpenFolderBtn.Template.FindName("OpenFolderLabel", $c.OpenFolderBtn)
+        $leafTxt  = $c.OpenFolderBtn.Template.FindName("SaveFolderLeafText", $c.OpenFolderBtn)
         $chgLbl   = $c.ChangeFolderBtn.Template.FindName("ChangeFolderLabel", $c.ChangeFolderBtn)
         $rstLbl   = $c.ResetFolderBtn.Template.FindName("ResetFolderLabel", $c.ResetFolderBtn)
         $stLbl    = $c.StartupToggleBtn.Template.FindName("StartupLabel", $c.StartupToggleBtn)
         $askLbl   = $c.AskToggleBtn.Template.FindName("AskLabel", $c.AskToggleBtn)
         $quitLbl  = $c.QuitBtn.Template.FindName("QuitLabel", $c.QuitBtn)
+        $topicTxt = $c.QuitBtn.Template.FindName("TopicFooterText", $c.QuitBtn)
 
-        if ($sendLbl)         { $sendLbl.Text  = if ($isHe) { "שלח קבצים..." } else { "Send Files" } }
-        if ($webLbl)          { $webLbl.Text   = if ($isHe) { "מכשירים (Web)" } else { "Web App" } }
-        if ($dirTitle)        { $dirTitle.Text = if ($isHe) { "תיקיית שמירה" } else { "Save Folder" } }
-        if ($dirPath)         { $dirPath.Text  = if ($script:config.SaveDirectory) { $script:config.SaveDirectory } else { $defaultDownloads } }
-        if ($chgLbl)          { $chgLbl.Text   = if ($isHe) { "שנה תיקייה..." } else { "Change..." } }
-        if ($rstLbl)          { $rstLbl.Text   = if ($isHe) { "ברירת מחדל" } else { "Downloads" } }
-        if ($stLbl)           { $stLbl.Text    = if ($isHe) { "הפעל בעליית המחשב" } else { "Launch on Startup" } }
-        if ($askLbl)          { $askLbl.Text   = if ($isHe) { "שאל מיקום לכל קובץ" } else { "Ask where to save" } }
-        if ($c.LanguageLabel) { $c.LanguageLabel.Text = if ($isHe) { "שפה / Language" } else { "Language" } }
-        if ($quitLbl)         { $quitLbl.Text  = if ($isHe) { "יציאה" } else { "Quit" } }
+        if ($sendLbl)         { $sendLbl.Text  = if ($isHe) { "שלח קבצים..." } else { "Send Files..." } }
+        if ($webLbl)          { $webLbl.Text   = if ($isHe) { "נהל מכשירים (Web)" } else { "Manage Devices" } }
+        if ($openLbl)         { $openLbl.Text  = if ($isHe) { "פתח תיקיית שמירה" } else { "Open Save Folder" } }
+        if ($leafTxt)         { $leafTxt.Text  = Get-AeroDropDirShort $script:config.SaveDirectory }
+        if ($chgLbl)          { $chgLbl.Text   = if ($isHe) { "שנה תיקיית שמירה..." } else { "Change Save Folder..." } }
+        if ($rstLbl)          { $rstLbl.Text   = if ($isHe) { "אפס" } else { "Reset" } }
+        if ($stLbl)           { $stLbl.Text    = if ($isHe) { "הפעל בעליית המחשב" } else { "Launch at Startup" } }
+        if ($askLbl)          { $askLbl.Text   = if ($isHe) { "שאל היכן לשמור" } else { "Ask Where to Save" } }
+        if ($c.LanguageLabel) { $c.LanguageLabel.Text = if ($isHe) { "שפה" } else { "Language" } }
+        if ($quitLbl)         { $quitLbl.Text  = if ($isHe) { "יציאה מ-AeroDrop" } else { "Quit AeroDrop" } }
+        if ($topicTxt)        { $topicTxt.Text = if ($script:config.Topic) { $script:config.Topic } else { "" } }
+
+        $curSave = ([string]$script:config.SaveDirectory).TrimEnd('\', '/')
+        $defSave = ([string]$defaultDownloads).TrimEnd('\', '/')
+        $c.ResetFolderBtn.Visibility = if ($curSave -and $curSave -ne $defSave) { [System.Windows.Visibility]::Visible } else { [System.Windows.Visibility]::Collapsed }
 
         if (-not $script:config.ServerUrl -or -not $script:config.Topic -or -not $script:config.ApiKey) {
-            $c.StatusBadge.Background = $c.WarnTintBr
             $c.StatusDot.Fill = $c.WarnBrush
-            $c.StatusBadgeText.Foreground = $c.WarnBrush
             $c.StatusBadgeText.Text = if ($isHe) { "לא מוגדר" } else { "Setup Needed" }
         } elseif ($script:lastStatusRaw -eq "connected") {
-            $c.StatusBadge.Background = $c.SuccessTintBr
             $c.StatusDot.Fill = $c.SuccessBrush
-            $c.StatusBadgeText.Foreground = $c.SuccessBrush
             $c.StatusBadgeText.Text = if ($isHe) { "מחובר" } else { "Connected" }
         } elseif ($script:lastStatusRaw -eq "connecting" -or $script:lastStatusRaw -eq "resuming") {
-            $c.StatusBadge.Background = $c.WarnTintBr
             $c.StatusDot.Fill = $c.WarnBrush
-            $c.StatusBadgeText.Foreground = $c.WarnBrush
-            $c.StatusBadgeText.Text = if ($isHe) { "מתחבר" } else { "Connecting" }
+            $c.StatusBadgeText.Text = if ($isHe) { "מתחבר..." } else { "Connecting..." }
         } else {
-            $c.StatusBadge.Background = $c.WarnTintBr
             $c.StatusDot.Fill = $c.WarnBrush
-            $c.StatusBadgeText.Foreground = $c.WarnBrush
             $c.StatusBadgeText.Text = if ($isHe) { "ממתין" } else { "Standby" }
         }
 
         $stTrack = $c.StartupToggleBtn.Template.FindName("StartupTrack", $c.StartupToggleBtn)
         $stKnob  = $c.StartupToggleBtn.Template.FindName("StartupKnob", $c.StartupToggleBtn)
         if ($stTrack -and $stKnob) {
-            $stTrack.Background = if ($c.StartupEnabled) { $c.SuccessBrush } else { $c.ToggleOffBrush }
+            $stTrack.Background = if ($c.StartupEnabled) { $c.AccentBrush } else { $c.ToggleOffBrush }
             $stKnob.HorizontalAlignment = if ($c.StartupEnabled) { [System.Windows.HorizontalAlignment]::Right } else { [System.Windows.HorizontalAlignment]::Left }
         }
 
@@ -536,7 +663,7 @@ function Show-AeroDropTrayMenu {
         $akKnob  = $c.AskToggleBtn.Template.FindName("AskKnob", $c.AskToggleBtn)
         $isAsk   = [bool]$script:config.AskEveryTime
         if ($akTrack -and $akKnob) {
-            $akTrack.Background = if ($isAsk) { $c.SuccessBrush } else { $c.ToggleOffBrush }
+            $akTrack.Background = if ($isAsk) { $c.AccentBrush } else { $c.ToggleOffBrush }
             $akKnob.HorizontalAlignment = if ($isAsk) { [System.Windows.HorizontalAlignment]::Right } else { [System.Windows.HorizontalAlignment]::Left }
         }
 
@@ -547,14 +674,14 @@ function Show-AeroDropTrayMenu {
         if ($enBg -and $heBg -and $enTxt -and $heTxt) {
             if ($isHe) {
                 $enBg.Background = $c.TransparentBr
-                $enTxt.Foreground = $c.SegIdleText
-                $heBg.Background = $c.SegActiveBrush
-                $heTxt.Foreground = $c.SegActiveText
+                $enTxt.Foreground = $c.TextSecondBr
+                $heBg.Background = $c.PillActiveBrush
+                $heTxt.Foreground = $c.TextPrimaryBr
             } else {
-                $enBg.Background = $c.SegActiveBrush
-                $enTxt.Foreground = $c.SegActiveText
+                $enBg.Background = $c.PillActiveBrush
+                $enTxt.Foreground = $c.TextPrimaryBr
                 $heBg.Background = $c.TransparentBr
-                $heTxt.Foreground = $c.SegIdleText
+                $heTxt.Foreground = $c.TextSecondBr
             }
         }
     }
@@ -646,41 +773,36 @@ function Show-AeroDropTrayMenu {
         $script:trayLastClosedUtc = [DateTime]::UtcNow
     })
 
+    # Compute exact height & taskbar anchor BEFORE calling Show() so it never flashes at random coordinates
+    if ($useNativeWin11Acrylic) {
+        $hwnd = (New-Object System.Windows.Interop.WindowInteropHelper $win).EnsureHandle()
+        $darkVal = if ($isLight) { 0 } else { 1 }
+        $cornerVal = 2     # DWMWCP_ROUND
+        $backdropVal = 3   # DWMSBT_TRANSIENTWINDOW (Acrylic)
+        [AeroDropTrayWin32]::DwmSetWindowAttribute($hwnd, 20, [ref]$darkVal, 4) | Out-Null
+        [AeroDropTrayWin32]::DwmSetWindowAttribute($hwnd, 33, [ref]$cornerVal, 4) | Out-Null
+        [AeroDropTrayWin32]::DwmSetWindowAttribute($hwnd, 38, [ref]$backdropVal, 4) | Out-Null
+    }
+
+    $measureBox = New-Object System.Windows.Size($totalWinW, [double]::PositiveInfinity)
+    $win.Content.Measure($measureBox)
+    $estH = if ($win.Content.DesiredSize.Height -gt 60) { $win.Content.DesiredSize.Height } else { 295.0 }
+    $script:trayCtx.EstH = $estH
+    $pos = Resolve-TrayMenuBounds -AnchorPoint $AnchorPoint -WinW $totalWinW -WinH $estH
+    $win.Left = $pos.Left
+    $win.Top  = $pos.Top
+
     $win.Add_Loaded({
         $c = $script:trayCtx
         if (-not $c) { return }
         $wObj = $c.Win
         & $c.Refresh
 
-        $src = [System.Windows.PresentationSource]::FromVisual($wObj)
-        $dpiX = if ($src -and $src.CompositionTarget) { $src.CompositionTarget.TransformToDevice.M11 } else { 1.0 }
-        $dpiY = if ($src -and $src.CompositionTarget) { $src.CompositionTarget.TransformToDevice.M22 } else { 1.0 }
-
-        $screen = [System.Windows.Forms.Screen]::FromPoint($c.AnchorPoint)
-        $wa = $screen.WorkingArea
-        $waLeft   = $wa.Left / $dpiX
-        $waTop    = $wa.Top / $dpiY
-        $waRight  = $wa.Right / $dpiX
-        $waBottom = $wa.Bottom / $dpiY
-        $curX = $c.AnchorPoint.X / $dpiX
-        $curY = $c.AnchorPoint.Y / $dpiY
-
-        $w = $wObj.ActualWidth
-        $h = $wObj.ActualHeight
-
-        $left = $curX - ($w / 2.0)
-        $top  = $curY - $h + 6
-
-        if (($left + $w) -gt ($waRight - 4))  { $left = $waRight - $w - 4 }
-        if ($left -lt ($waLeft + 4))          { $left = $waLeft + 4 }
-        if (($top + $h) -gt ($waBottom - 4))  { $top = $waBottom - $h - 4 }
-        if ($top -lt ($waTop + 4))            { $top = $waTop + 4 }
-
-        $wObj.Left = $left
-        $wObj.Top  = $top
-
-        $popIn = $wObj.Resources["PopIn"]
-        if ($popIn) { $popIn.Begin($wObj) }
+        $actualW = if ($wObj.ActualWidth -gt 0) { $wObj.ActualWidth } else { $c.TotalWinW }
+        $actualH = if ($wObj.ActualHeight -gt 0) { $wObj.ActualHeight } else { $c.EstH }
+        $pos2 = Resolve-TrayMenuBounds -AnchorPoint $c.AnchorPoint -WinW $actualW -WinH $actualH
+        $wObj.Left = $pos2.Left
+        $wObj.Top  = $pos2.Top
 
         try {
             $hwnd = (New-Object System.Windows.Interop.WindowInteropHelper $wObj).Handle
