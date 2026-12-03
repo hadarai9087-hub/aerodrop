@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     Zero-dependency AeroDrop Windows Client installer and device switcher.
 #>
@@ -83,6 +83,7 @@ $resolvedSaveDir = if (-not [string]::IsNullOrWhiteSpace($SaveDirectory)) {
 }
 $askEveryTime = $false
 $autoCopyText = $false
+$resolvedLang = 'en'
 
 if (Test-Path $cfgPath) {
     try {
@@ -96,6 +97,9 @@ if (Test-Path $cfgPath) {
         if ($null -ne $oldCfg.AutoCopyText) {
             $autoCopyText = [bool]$oldCfg.AutoCopyText
         }
+        if ($oldCfg.Language -eq 'he' -or $oldCfg.Language -eq 'en') {
+            $resolvedLang = [string]$oldCfg.Language
+        }
     } catch {}
 }
 
@@ -108,6 +112,7 @@ $cfgJson = [ordered]@{
     SaveDirectory = $resolvedSaveDir
     AskEveryTime  = $askEveryTime
     AutoCopyText  = $autoCopyText
+    Language      = $resolvedLang
 } | ConvertTo-Json -Depth 3
 
 [System.IO.File]::WriteAllText($cfgPath, $cfgJson, (New-Object System.Text.UTF8Encoding $false))

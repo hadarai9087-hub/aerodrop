@@ -217,6 +217,7 @@ $script:config = [ordered]@{
     SaveDirectory = $defaultDownloads
     AskEveryTime  = $false
     AutoCopyText  = $false
+    Language      = "en"
 }
 
 function Load-Config {
@@ -238,6 +239,9 @@ function Load-Config {
                 }
                 if ($null -ne $loaded.AutoCopyText) {
                     $script:config.AutoCopyText = [bool]$loaded.AutoCopyText
+                }
+                if ($loaded.Language -eq "he" -or $loaded.Language -eq "en") {
+                    $script:config.Language = [string]$loaded.Language
                 }
             }
         } catch {}
@@ -548,7 +552,7 @@ public sealed class AeroDropEngine : IDisposable
             {
                 _resumePending = false;
                 backoffIdx = 0;
-                PostStatus("מתחבר מחדש לאחר שינה...");
+                PostStatus("resuming");
                 try { await Task.Delay(2000, rootCt).ConfigureAwait(false); } catch { break; }
             }
 
@@ -568,13 +572,13 @@ public sealed class AeroDropEngine : IDisposable
                 string query = string.IsNullOrEmpty(since) ? "2m" : Uri.EscapeDataString(since);
                 var uri = new Uri(_wsBaseUrl + "?since=" + query);
 
-                PostStatus("מתחבר...");
+                PostStatus("connecting");
                 await ws.ConnectAsync(uri, _connCts.Token).ConfigureAwait(false);
 
                 _connected = true;
                 _lastFrameUtc = DateTime.UtcNow;
                 backoffIdx = 0;
-                PostStatus("פעיל - מחובר");
+                PostStatus("connected");
 
                 var buffer = new byte[65536];
                 var seg = new ArraySegment<byte>(buffer);
@@ -635,7 +639,7 @@ public sealed class AeroDropEngine : IDisposable
 
             int delaySec = _backoffSec[Math.Min(backoffIdx, _backoffSec.Length - 1)];
             backoffIdx = Math.Min(backoffIdx + 1, _backoffSec.Length - 1);
-            PostStatus("ממתין לחיבור מחדש (" + delaySec + "s)...");
+            PostStatus("reconnecting:" + delaySec);
             try { await Task.Delay(delaySec * 1000, rootCt).ConfigureAwait(false); } catch { break; }
         }
     }
@@ -744,6 +748,7 @@ function Trigger-Banner {
         FileName    = $FileName
         TextContent = $TextContent
         LinkUrl     = $LinkUrl
+        Language    = $script:config.Language
     } | ConvertTo-Json -Compress
     $payloadB64 = [System.Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes($payloadObj))
 
@@ -755,6 +760,7 @@ function Trigger-Banner {
         "-File", "`"$BannerScript`"",
         "-ActionType", "`"$ActionType`"",
         "-ItemCount", "$ItemCount",
+        "-Language", "`"$($script:config.Language)`"",
         "-PayloadB64", "`"$payloadB64`""
     )
     if ($FilePath)      { $argList += "-FilePath", "`"$FilePath`"" }
@@ -770,25 +776,108 @@ function Trigger-Banner {
     $script:bannerProc = [System.Diagnostics.Process]::Start($psi)
 }
 
+$script:UiStrings = @{
+    en = @{
+        Starting       = "Starting..."
+        Active         = "Active"
+        Connecting     = "Connecting..."
+        Connected      = "Active - Connected"
+        Resuming       = "Reconnecting after wake..."
+        Reconnecting   = "Reconnecting ({0})..."
+        MissingCfgTip  = "AeroDrop (Missing config.json)"
+        MissingCfgHdr  = "AeroDrop (Not configured)"
+        MissingCfgBody = "Please configure ServerUrl, ApiKey and Topic in:"
+        SendFiles      = "Send Files..."
+        ChooseFiles    = "Select files to send via AeroDrop"
+        ManageWeb      = "Manage Devices (Web)"
+        SavePath       = "Save Path: {0}"
+        ChangeFolder   = "Change Save Folder..."
+        FolderPrompt   = "Choose where incoming AeroDrop files should be saved"
+        FolderUpdated  = "Save folder updated to:"
+        ResetDir       = "Reset to Downloads"
+        AskEveryTime   = "Ask where to save every file"
+        OpenFolder     = "Open Folder in Explorer"
+        LanguageMenu   = "Language"
+        Exit           = "Exit"
+        AllFilesFilter = "All Files (*.*)|*.*"
+        BatchPhotos    = "{0} new photos"
+        BatchMixed     = "{0} items ({1} photos)"
+        BatchFiles     = "{0} new files"
+        BatchItemsSub  = "{0} items"
+    }
+    he = @{
+        Starting       = "מאתחל..."
+        Active         = "פעיל"
+        Connecting     = "מתחבר..."
+        Connected      = "פעיל - מחובר"
+        Resuming       = "מתחבר מחדש לאחר שינה..."
+        Reconnecting   = "ממתין לחיבור מחדש ({0})..."
+        MissingCfgTip  = "AeroDrop (חסרה הגדרת config.json)"
+        MissingCfgHdr  = "AeroDrop (לא מוגדר)"
+        MissingCfgBody = "נא להגדיר ServerUrl, ApiKey ו-Topic בתוך:"
+        SendFiles      = "שלח קבצים..."
+        ChooseFiles    = "בחר קבצים לשליחה דרך AeroDrop"
+        ManageWeb      = "נהל מכשירים (Web)"
+        SavePath       = "נתיב שמירה: {0}"
+        ChangeFolder   = "שנה תיקיית שמירה..."
+        FolderPrompt   = "בחר היכן יישמרו קבצים שמתקבלים מ-AeroDrop"
+        FolderUpdated  = "תיקיית השמירה נשמרה ל:"
+        ResetDir       = "החזר לתיקיית הורדות (Downloads)"
+        AskEveryTime   = "שאל איפה לשמור בכל קובץ"
+        OpenFolder     = "פתח תיקייה בסייר הקבצים"
+        LanguageMenu   = "שפה / Language"
+        Exit           = "יציאה"
+        AllFilesFilter = "כל הקבצים (*.*)|*.*"
+        BatchPhotos    = "{0} תמונות חדשות"
+        BatchMixed     = "{0} פריטים ({1} תמונות)"
+        BatchFiles     = "{0} קבצים חדשים"
+        BatchItemsSub  = "{0} פריטים"
+    }
+}
+
+function Get-UiText([string]$key) {
+    $lang = if ($script:config.Language -eq "he") { "he" } else { "en" }
+    $val = $script:UiStrings[$lang][$key]
+    if ($null -eq $val) { $val = $script:UiStrings["en"][$key] }
+    return [string]$val
+}
+
+$script:lastStatusRaw = "Starting"
+
+function Format-TrayStatus([string]$rawCode) {
+    $label = switch -regex ($rawCode) {
+        "^Starting$"          { Get-UiText "Starting"; break }
+        "^Active$"            { Get-UiText "Active"; break }
+        "^connecting$"        { Get-UiText "Connecting"; break }
+        "^connected$"         { Get-UiText "Connected"; break }
+        "^resuming$"          { Get-UiText "Resuming"; break }
+        "^reconnecting:(.+)$" { (Get-UiText "Reconnecting") -f $Matches[1]; break }
+        default               { $rawCode }
+    }
+    $full = "AeroDrop ($label)"
+    if ($full.Length -gt 63) { $full = $full.Substring(0, 63) }
+    return $full
+}
+
 # Hidden WinForms marshal control for zero-CPU event loop
 $syncControl = New-Object System.Windows.Forms.Control
 $syncControl.CreateControl()
 
 $notifyIcon = New-Object System.Windows.Forms.NotifyIcon
 $notifyIcon.Icon = Create-AirDropIcon
-$notifyIcon.Text = "AeroDrop (מאתחל...)"
+$notifyIcon.Text = Format-TrayStatus "Starting"
 $notifyIcon.Visible = $true
 
 $contextMenu = New-Object System.Windows.Forms.ContextMenu
-$headerItem = New-Object System.Windows.Forms.MenuItem("AeroDrop (פעיל)")
+$headerItem = New-Object System.Windows.Forms.MenuItem(Format-TrayStatus "Active")
 $headerItem.Enabled = $false
 $contextMenu.MenuItems.Add($headerItem) | Out-Null
 $contextMenu.MenuItems.Add("-") | Out-Null
 
-$sendFilesItem = New-Object System.Windows.Forms.MenuItem("📤 שלח קבצים...")
+$sendFilesItem = New-Object System.Windows.Forms.MenuItem((Get-UiText "SendFiles"))
 $sendFilesItem.Add_Click({
     $ofd = New-Object System.Windows.Forms.OpenFileDialog
-    $ofd.Title = "בחר קבצים לשליחה דרך AeroDrop"
+    $ofd.Title = Get-UiText "ChooseFiles"
     $ofd.Multiselect = $true
     if ($ofd.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK -and $ofd.FileNames.Count -gt 0) {
         $argsList = @("-NoProfile", "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden", "-STA", "-File", "`"$PickerScript`"", "-ConfigPath", "`"$ConfigFile`"", "-FilePaths") + ($ofd.FileNames | ForEach-Object { "`"$_`"" })
@@ -803,7 +892,7 @@ $sendFilesItem.Add_Click({
 })
 $contextMenu.MenuItems.Add($sendFilesItem) | Out-Null
 
-$manageWebItem = New-Object System.Windows.Forms.MenuItem("🌐 נהל מכשירים (Web)")
+$manageWebItem = New-Object System.Windows.Forms.MenuItem((Get-UiText "ManageWeb"))
 $manageWebItem.Add_Click({
     $url = if ($script:config.WebAppUrl) { $script:config.WebAppUrl } else { $script:config.ServerUrl }
     if ($url) { Start-Process $url }
@@ -812,17 +901,17 @@ $contextMenu.MenuItems.Add($manageWebItem) | Out-Null
 
 $contextMenu.MenuItems.Add("-") | Out-Null
 
-$currentDirItem = New-Object System.Windows.Forms.MenuItem("📂 נתיב שמירה: $(Get-DirDisplay $script:config.SaveDirectory)")
+$currentDirItem = New-Object System.Windows.Forms.MenuItem(((Get-UiText "SavePath") -f (Get-DirDisplay $script:config.SaveDirectory)))
 $currentDirItem.Add_Click({
     $dir = if (Test-Path $script:config.SaveDirectory) { $script:config.SaveDirectory } else { $defaultDownloads }
     Start-Process explorer.exe $dir
 })
 $contextMenu.MenuItems.Add($currentDirItem) | Out-Null
 
-$changeFolderItem = New-Object System.Windows.Forms.MenuItem("⚙️ שנה תיקיית שמירה...")
+$changeFolderItem = New-Object System.Windows.Forms.MenuItem((Get-UiText "ChangeFolder"))
 $changeFolderItem.Add_Click({
     $fbd = New-Object System.Windows.Forms.FolderBrowserDialog
-    $fbd.Description = "בחר היכן יישמרו קבצים שמתקבלים מ-AeroDrop"
+    $fbd.Description = Get-UiText "FolderPrompt"
     $fbd.SelectedPath = $script:config.SaveDirectory
     $fbd.ShowNewFolderButton = $true
 
@@ -833,24 +922,24 @@ $changeFolderItem.Add_Click({
     if ($fbd.ShowDialog($topForm) -eq [System.Windows.Forms.DialogResult]::OK) {
         $script:config.SaveDirectory = $fbd.SelectedPath
         Save-Config
-        $currentDirItem.Text = "📂 נתיב שמירה: $(Get-DirDisplay $fbd.SelectedPath)"
-        $notifyIcon.ShowBalloonTip(3000, "AeroDrop", "תיקיית השמירה נשמרה ל:`n$($fbd.SelectedPath)", [System.Windows.Forms.ToolTipIcon]::Info)
+        $currentDirItem.Text = (Get-UiText "SavePath") -f (Get-DirDisplay $fbd.SelectedPath)
+        $notifyIcon.ShowBalloonTip(3000, "AeroDrop", "$(Get-UiText 'FolderUpdated')`n$($fbd.SelectedPath)", [System.Windows.Forms.ToolTipIcon]::Info)
     }
     $topForm.Dispose()
 })
 $contextMenu.MenuItems.Add($changeFolderItem) | Out-Null
 
-$resetDirItem = New-Object System.Windows.Forms.MenuItem("🔄 החזר לתיקיית הורדות (Downloads)")
+$resetDirItem = New-Object System.Windows.Forms.MenuItem((Get-UiText "ResetDir"))
 $resetDirItem.Add_Click({
     $script:config.SaveDirectory = $defaultDownloads
     Save-Config
-    $currentDirItem.Text = "📂 נתיב שמירה: $(Get-DirDisplay $defaultDownloads)"
+    $currentDirItem.Text = (Get-UiText "SavePath") -f (Get-DirDisplay $defaultDownloads)
 })
 $contextMenu.MenuItems.Add($resetDirItem) | Out-Null
 
 $contextMenu.MenuItems.Add("-") | Out-Null
 
-$askItem = New-Object System.Windows.Forms.MenuItem("❓ שאל איפה לשמור בכל קובץ")
+$askItem = New-Object System.Windows.Forms.MenuItem((Get-UiText "AskEveryTime"))
 $askItem.Checked = [bool]$script:config.AskEveryTime
 $askItem.Add_Click({
     $script:config.AskEveryTime = -not $script:config.AskEveryTime
@@ -859,19 +948,63 @@ $askItem.Add_Click({
 })
 $contextMenu.MenuItems.Add($askItem) | Out-Null
 
-$openFolderItem = New-Object System.Windows.Forms.MenuItem("📁 פתח תיקייה בסייר הקבצים")
+$openFolderItem = New-Object System.Windows.Forms.MenuItem((Get-UiText "OpenFolder"))
 $openFolderItem.Add_Click({
     $dir = if (Test-Path $script:config.SaveDirectory) { $script:config.SaveDirectory } else { $defaultDownloads }
     Start-Process explorer.exe $dir
 })
 $contextMenu.MenuItems.Add($openFolderItem) | Out-Null
 
+$langMenuItem = New-Object System.Windows.Forms.MenuItem((Get-UiText "LanguageMenu"))
+$langEnItem = New-Object System.Windows.Forms.MenuItem("English")
+$langEnItem.RadioCheck = $true
+$langEnItem.Checked = ($script:config.Language -ne "he")
+$langHeItem = New-Object System.Windows.Forms.MenuItem("עברית (Hebrew)")
+$langHeItem.RadioCheck = $true
+$langHeItem.Checked = ($script:config.Language -eq "he")
+
+function Update-TrayLanguage {
+    $langEnItem.Checked   = ($script:config.Language -ne "he")
+    $langHeItem.Checked   = ($script:config.Language -eq "he")
+    $sendFilesItem.Text   = Get-UiText "SendFiles"
+    $manageWebItem.Text   = Get-UiText "ManageWeb"
+    $currentDirItem.Text  = (Get-UiText "SavePath") -f (Get-DirDisplay $script:config.SaveDirectory)
+    $changeFolderItem.Text = Get-UiText "ChangeFolder"
+    $resetDirItem.Text    = Get-UiText "ResetDir"
+    $askItem.Text         = Get-UiText "AskEveryTime"
+    $openFolderItem.Text  = Get-UiText "OpenFolder"
+    $langMenuItem.Text    = Get-UiText "LanguageMenu"
+    $exitItem.Text        = Get-UiText "Exit"
+    if (-not $script:config.ServerUrl -or -not $script:config.Topic -or -not $script:config.ApiKey) {
+        $notifyIcon.Text = Get-UiText "MissingCfgTip"
+        $headerItem.Text = Get-UiText "MissingCfgHdr"
+    } else {
+        $formatted = Format-TrayStatus $script:lastStatusRaw
+        $notifyIcon.Text = $formatted
+        $headerItem.Text = $formatted
+    }
+}
+
+$langEnItem.Add_Click({
+    $script:config.Language = "en"
+    Save-Config
+    Update-TrayLanguage
+})
+$langHeItem.Add_Click({
+    $script:config.Language = "he"
+    Save-Config
+    Update-TrayLanguage
+})
+$langMenuItem.MenuItems.Add($langEnItem) | Out-Null
+$langMenuItem.MenuItems.Add($langHeItem) | Out-Null
+$contextMenu.MenuItems.Add($langMenuItem) | Out-Null
+
 $contextMenu.MenuItems.Add("-") | Out-Null
 
 $script:engine = $null
 $appContext = New-Object System.Windows.Forms.ApplicationContext
 
-$exitItem = New-Object System.Windows.Forms.MenuItem("❌ יציאה")
+$exitItem = New-Object System.Windows.Forms.MenuItem((Get-UiText "Exit"))
 $exitItem.Add_Click({
     if ($script:engine) { try { $script:engine.Dispose() } catch {} }
     $notifyIcon.Visible = $false
@@ -881,7 +1014,7 @@ $exitItem.Add_Click({
 $contextMenu.MenuItems.Add($exitItem) | Out-Null
 
 $contextMenu.Add_Popup({
-    $currentDirItem.Text = "📂 נתיב שמירה: $(Get-DirDisplay $script:config.SaveDirectory)"
+    Update-TrayLanguage
     $askItem.Checked = [bool]$script:config.AskEveryTime
     $manageWebItem.Enabled = [bool]($script:config.WebAppUrl -or $script:config.ServerUrl)
 })
@@ -909,11 +1042,17 @@ $script:batchTimer.Add_Tick({
     } else {
         $count = $items.Count
         $imageCount = @($items | Where-Object { $_.IsImage }).Count
-        $batchLabel = if ($imageCount -eq $count) { "$count תמונות חדשות" } elseif ($imageCount -gt 0) { "$count פריטים ($imageCount תמונות)" } else { "$count קבצים חדשים" }
+        $batchLabel = if ($imageCount -eq $count) {
+            (Get-UiText "BatchPhotos") -f $count
+        } elseif ($imageCount -gt 0) {
+            (Get-UiText "BatchMixed") -f $count, $imageCount
+        } else {
+            (Get-UiText "BatchFiles") -f $count
+        }
         $lastItem = $items[-1]
         $firstItem = $items[0]
         $thumb = if ($lastItem.ThumbnailPath) { $lastItem.ThumbnailPath } else { $firstItem.ThumbnailPath }
-        $subtitle = "$($firstItem.Subtitle) • $count פריטים"
+        $subtitle = "$($firstItem.Subtitle) • $((Get-UiText 'BatchItemsSub') -f $count)"
         $allPaths = ($items | ForEach-Object { $_.FilePath }) -join "|"
 
         Trigger-Banner -Title "AirDrop" -Subtitle $subtitle -FileName $batchLabel -FilePath $firstItem.FilePath -ThumbnailPath $thumb -ActionType "File" -ItemCount $count -BatchPaths $allPaths
@@ -952,9 +1091,9 @@ function Complete-FileArrival([string]$savePath, [string]$subtitle) {
 }
 
 $onStatusCb = [System.Action[string]]{
-    param($statusText)
-    $full = "AeroDrop ($statusText)"
-    if ($full.Length -gt 63) { $full = $full.Substring(0, 63) }
+    param($statusCode)
+    $script:lastStatusRaw = $statusCode
+    $full = Format-TrayStatus $statusCode
     $notifyIcon.Text = $full
     $headerItem.Text = $full
 }
@@ -993,7 +1132,7 @@ $onMessageCb = [System.Action[string]]{
             $sfd = New-Object System.Windows.Forms.SaveFileDialog
             $sfd.FileName = [System.IO.Path]::GetFileName($savePath)
             $sfd.InitialDirectory = $destFolder
-            $sfd.Filter = "כל הקבצים (*.*)|*.*"
+            $sfd.Filter = Get-UiText "AllFilesFilter"
             if ($sfd.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
                 $savePath = $sfd.FileName
             } else {
@@ -1065,9 +1204,9 @@ $onMessageCb = [System.Action[string]]{
 $clearSinceCb = [System.Action]{ Save-State "" }
 
 if (-not $script:config.ServerUrl -or -not $script:config.Topic -or -not $script:config.ApiKey) {
-    $notifyIcon.Text = "AeroDrop (חסרה הגדרת config.json)"
-    $headerItem.Text = "AeroDrop (לא מוגדר)"
-    $notifyIcon.ShowBalloonTip(5000, "AeroDrop", "נא להגדיר ServerUrl, ApiKey ו-Topic בתוך:`n$ConfigFile", [System.Windows.Forms.ToolTipIcon]::Warning)
+    $notifyIcon.Text = Get-UiText "MissingCfgTip"
+    $headerItem.Text = Get-UiText "MissingCfgHdr"
+    $notifyIcon.ShowBalloonTip(5000, "AeroDrop", "$(Get-UiText 'MissingCfgBody')`n$ConfigFile", [System.Windows.Forms.ToolTipIcon]::Warning)
 } else {
     $script:engine = [AeroDropEngine]::new(
         $script:config.ServerUrl,

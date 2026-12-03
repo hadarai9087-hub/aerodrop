@@ -48,9 +48,6 @@ export function getInitialLang() {
   } catch {
     // ignore storage errors
   }
-  if (typeof navigator !== 'undefined' && String(navigator.language || '').toLowerCase().startsWith('he')) {
-    return 'he';
-  }
   return 'en';
 }
 

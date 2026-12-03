@@ -38,6 +38,45 @@ $cfg = Get-Content $ConfigPath -Raw -Encoding UTF8 | ConvertFrom-Json
 $serverUrl    = ([string]$cfg.ServerUrl).Trim().TrimEnd('/')
 $apiKey       = [string]$cfg.ApiKey
 $currentTopic = ([string]$cfg.Topic).Trim()
+$uiLang       = if ($cfg.Language -eq "he") { "he" } else { "en" }
+
+$pickerStrings = @{
+    en = @{
+        FilesSelected   = "{0} files selected"
+        Total           = "Total {0}"
+        ChooseTarget    = "Choose a target device"
+        LoadingDevices  = "Loading registered devices…"
+        Preparing       = "Preparing…"
+        Cancel          = "Cancel"
+        SentDone        = "Sent ✓"
+        DeliveredOne    = "Delivered to {0}"
+        DeliveredMany   = "All {0} files delivered to {1}"
+        SendingTo       = "Sending to {0}"
+        LoadError       = "Could not load devices: {0}"
+        NoOtherDevices  = "No other target devices registered. Add another device in the AeroDrop Web App."
+        NoDevices       = "No devices registered yet. Add a device in the AeroDrop Web App."
+    }
+    he = @{
+        FilesSelected   = "נבחרו {0} קבצים"
+        Total           = "סה""כ {0}"
+        ChooseTarget    = "בחר מכשיר יעד"
+        LoadingDevices  = "טוען מכשירים רשומים…"
+        Preparing       = "מכין שליחה…"
+        Cancel          = "ביטול"
+        SentDone        = "נשלח ✓"
+        DeliveredOne    = "נמסר אל {0}"
+        DeliveredMany   = "כל {0} הקבצים נמסרו אל {1}"
+        SendingTo       = "שולח אל {0}"
+        LoadError       = "טעינת המכשירים נכשלה: {0}"
+        NoOtherDevices  = "אין מכשירי יעד נוספים רשומים. הוסף מכשיר נוסף בממשק ה-Web של AeroDrop."
+        NoDevices       = "לא נרשמו מכשירים עדיין. הוסף מכשיר בממשק ה-Web של AeroDrop."
+    }
+}
+$PL = $pickerStrings[$uiLang]
+$safeChooseTarget   = [System.Security.SecurityElement]::Escape($PL.ChooseTarget)
+$safeLoadingDevices = [System.Security.SecurityElement]::Escape($PL.LoadingDevices)
+$safePreparing      = [System.Security.SecurityElement]::Escape($PL.Preparing)
+$safeCancel         = [System.Security.SecurityElement]::Escape($PL.Cancel)
 
 if (-not $serverUrl -or -not $apiKey) {
     [System.Windows.MessageBox]::Show("ServerUrl and ApiKey must be configured in:`n$ConfigPath", "AeroDrop", [System.Windows.MessageBoxButton]::OK, [System.Windows.MessageBoxImage]::Warning) | Out-Null
@@ -190,12 +229,12 @@ $totalSize = [long](($validFiles | ForEach-Object { (Get-Item -LiteralPath $_).L
 $summaryTitle = if ($validFiles.Count -eq 1) {
     [System.IO.Path]::GetFileName($validFiles[0])
 } else {
-    "$($validFiles.Count) files selected"
+    $PL.FilesSelected -f $validFiles.Count
 }
 $summarySub = if ($validFiles.Count -eq 1) {
     Format-HumanBytes $totalSize
 } else {
-    "Total $(Format-HumanBytes $totalSize)"
+    $PL.Total -f (Format-HumanBytes $totalSize)
 }
 
 $xaml = @"
@@ -253,11 +292,11 @@ $xaml = @"
                 </Button>
             </Grid>
 
-            <TextBlock Name="SectionLabel" Grid.Row="1" Text="Choose a target device" FontSize="12.5" FontWeight="SemiBold"
+            <TextBlock Name="SectionLabel" Grid.Row="1" Text="$safeChooseTarget" FontSize="12.5" FontWeight="SemiBold"
                        Foreground="$textSecond" FontFamily="Segoe UI" Margin="0,16,0,8"/>
 
             <Grid Grid.Row="2">
-                <TextBlock Name="LoadingText" Text="Loading registered devices…" FontSize="13.5" Foreground="$textSecond"
+                <TextBlock Name="LoadingText" Text="$safeLoadingDevices" FontSize="13.5" Foreground="$textSecond"
                            FontFamily="Segoe UI" Margin="0,10,0,14"/>
                 <ScrollViewer Name="DeviceScroller" MaxHeight="280" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
                     <StackPanel Name="DeviceStack"/>
@@ -268,7 +307,7 @@ $xaml = @"
                             <ColumnDefinition Width="*"/>
                             <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
-                        <TextBlock Name="ProgressLabel" Text="Preparing…" FontSize="13.5" FontWeight="SemiBold"
+                        <TextBlock Name="ProgressLabel" Text="$safePreparing" FontSize="13.5" FontWeight="SemiBold"
                                    Foreground="$textPrimary" FontFamily="Segoe UI" TextTrimming="CharacterEllipsis"/>
                         <TextBlock Name="ProgressPct" Grid.Column="1" Text="0%" FontSize="13.5" FontWeight="SemiBold"
                                    Foreground="$accentColor" FontFamily="Segoe UI" Margin="10,0,0,0"/>
@@ -282,7 +321,7 @@ $xaml = @"
             <Grid Grid.Row="3" Margin="0,14,0,0">
                 <TextBlock Name="ErrorText" Text="" FontSize="12.5" Foreground="$dangerColor" FontFamily="Segoe UI"
                            TextWrapping="Wrap" VerticalAlignment="Center" Visibility="Collapsed"/>
-                <Button Name="CancelBtn" Content="Cancel" HorizontalAlignment="Right" MinWidth="82" Height="34"
+                <Button Name="CancelBtn" Content="$safeCancel" HorizontalAlignment="Right" MinWidth="82" Height="34"
                         Background="$bgSecondary" Foreground="$textPrimary" FontFamily="Segoe UI" FontSize="13" FontWeight="SemiBold"
                         BorderThickness="0" Cursor="Hand" Visibility="Collapsed">
                     <Button.Template>
@@ -373,12 +412,12 @@ function Start-NextUpload([int]$idx) {
     if ($uploadCts.IsCancellationRequested) { return }
 
     if ($idx -ge $validFiles.Count) {
-        $script:ui.ProgressLabel.Text = "Sent ✓"
+        $script:ui.ProgressLabel.Text = $PL.SentDone
         $script:ui.ProgressPct.Text = "100%"
         $script:ui.ProgressPct.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString($successColor)
         $script:ui.UploadBar.Value = 100
         $script:ui.UploadBar.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString($successColor)
-        $script:ui.ProgressStats.Text = if ($validFiles.Count -eq 1) { "Delivered to $($device.name)" } else { "All $($validFiles.Count) files delivered to $($device.name)" }
+        $script:ui.ProgressStats.Text = if ($validFiles.Count -eq 1) { $PL.DeliveredOne -f $device.name } else { $PL.DeliveredMany -f $validFiles.Count, $device.name }
         $script:ui.CancelBtn.Visibility = [System.Windows.Visibility]::Collapsed
 
         $closeTimer = New-Object System.Windows.Threading.DispatcherTimer
@@ -433,7 +472,7 @@ function Start-NextUpload([int]$idx) {
             $script:ui.ProgressPanel.Visibility = [System.Windows.Visibility]::Collapsed
             $script:ui.DeviceScroller.Visibility = [System.Windows.Visibility]::Visible
             $script:ui.CancelBtn.Visibility = [System.Windows.Visibility]::Collapsed
-            $script:ui.SectionLabel.Text = "Choose a target device"
+            $script:ui.SectionLabel.Text = $PL.ChooseTarget
             $script:uploading = $false
             return
         }
@@ -453,8 +492,8 @@ function Start-TransferToDevice($device) {
     $script:ui.ErrorText.Visibility = [System.Windows.Visibility]::Collapsed
     $script:ui.ProgressPanel.Visibility = [System.Windows.Visibility]::Visible
     $script:ui.CancelBtn.Visibility = [System.Windows.Visibility]::Visible
-    $script:ui.SectionLabel.Text = "Sending to $($device.name)"
-    $script:ui.ProgressLabel.Text = "Preparing…"
+    $script:ui.SectionLabel.Text = $PL.SendingTo -f $device.name
+    $script:ui.ProgressLabel.Text = $PL.Preparing
     $script:ui.ProgressPct.Text = "0%"
     $script:ui.ProgressPct.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString($accentColor)
     $script:ui.UploadBar.Value = 0
@@ -516,7 +555,7 @@ $window.Add_Loaded({
         $script:ui.LoadingText.Visibility = [System.Windows.Visibility]::Collapsed
         if ($ft.IsFaulted) {
             $msg = if ($ft.Exception.InnerException) { $ft.Exception.InnerException.Message } else { $ft.Exception.Message }
-            $script:ui.ErrorText.Text = "Could not load devices: $msg"
+            $script:ui.ErrorText.Text = $PL.LoadError -f $msg
             $script:ui.ErrorText.Visibility = [System.Windows.Visibility]::Visible
             return
         }
@@ -538,9 +577,9 @@ $window.Add_Loaded({
             $script:devices = $list
             if ($list.Count -eq 0) {
                 $script:ui.ErrorText.Text = if ($rawList.Count -gt 0) {
-                    "No other target devices registered. Add another device in the AeroDrop Web App."
+                    $PL.NoOtherDevices
                 } else {
-                    "No devices registered yet. Add a device in the AeroDrop Web App."
+                    $PL.NoDevices
                 }
                 $script:ui.ErrorText.Visibility = [System.Windows.Visibility]::Visible
                 return

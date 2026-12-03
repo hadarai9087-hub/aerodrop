@@ -6,5 +6,6 @@
   "DeviceName": "Windows PC",
   "SaveDirectory": "",
   "AskEveryTime": false,
-  "AutoCopyText": false
+  "AutoCopyText": false,
+  "Language": "en"
 }

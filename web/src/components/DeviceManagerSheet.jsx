@@ -1,8 +1,43 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Check, Copy, Pencil, Plus, Settings2, Terminal, Trash2, X } from 'lucide-react';
+import { Check, Copy, ExternalLink, Pencil, Plus, Settings2, Terminal, Trash2, X } from 'lucide-react';
 import { DEVICE_TYPE_OPTIONS, DeviceTypeIcon } from './Icons.jsx';
 import { getClientRepo } from '../lib/api.js';
+
+const IOS_SHORTCUT_TEMPLATE_URL = (import.meta.env.VITE_IOS_SHORTCUT_URL || '').trim();
+
+function CopyInfoRow({ label, value, ariaLabel, isCopied, onCopy, t }) {
+  return (
+    <div className="flex items-center justify-between gap-2 rounded-lg bg-[var(--bg-elevated)] border border-[var(--hairline)] px-2.5 py-2">
+      <div className="min-w-0">
+        <div className="text-[10.5px] font-semibold uppercase tracking-wider text-[var(--label-secondary)]">
+          {label}
+        </div>
+        <div dir="ltr" className="text-[12px] font-mono text-[var(--label-primary)] truncate">
+          {value}
+        </div>
+      </div>
+      <button
+        type="button"
+        onClick={onCopy}
+        aria-label={ariaLabel}
+        className="pressable min-h-[32px] px-2.5 rounded-md bg-[var(--bg-secondary)] text-[12px] font-medium text-[var(--label-primary)] inline-flex items-center gap-1 shrink-0"
+      >
+        {isCopied ? (
+          <>
+            <Check className="w-3.5 h-3.5 text-[var(--success)]" />
+            {t('copied')}
+          </>
+        ) : (
+          <>
+            <Copy className="w-3 h-3" />
+            {t('copy')}
+          </>
+        )}
+      </button>
+    </div>
+  );
+}
 
 function psQuote(value) {
   return `'${String(value ?? '').replace(/'/g, "''")}'`;
@@ -60,7 +95,8 @@ function buildSetupData({ device, baseUrl, apiKey }) {
       DeviceName: device.name,
       SaveDirectory: '',
       AskEveryTime: false,
-      AutoCopyText: false
+      AutoCopyText: false,
+      Language: 'en'
     },
     null,
     2
@@ -606,65 +642,27 @@ export function DeviceManagerSheet({
                                   )}
 
                                   {setupTab === 'ntfy' && (
-                                    <div className="space-y-2.5">
+                                    <div className="space-y-3">
                                       <div className="space-y-1.5">
-                                        <div className="flex items-center justify-between gap-2 rounded-lg bg-[var(--bg-elevated)] border border-[var(--hairline)] px-2.5 py-2">
-                                          <div className="min-w-0">
-                                            <div className="text-[10.5px] font-semibold uppercase tracking-wider text-[var(--label-secondary)]">
-                                              {t('ntfyServerLabel')}
-                                            </div>
-                                            <div dir="ltr" className="text-[12px] font-mono text-[var(--label-primary)] truncate">
-                                              {resolvedServerUrl}
-                                            </div>
-                                          </div>
-                                          <button
-                                            type="button"
-                                            onClick={() => copyValue(`server-${device.id}`, resolvedServerUrl)}
-                                            aria-label={t('copyServerAria')}
-                                            className="pressable min-h-[32px] px-2.5 rounded-md bg-[var(--bg-secondary)] text-[12px] font-medium text-[var(--label-primary)] inline-flex items-center gap-1 shrink-0"
-                                          >
-                                            {copiedKey === `server-${device.id}` ? (
-                                              <>
-                                                <Check className="w-3.5 h-3.5 text-[var(--success)]" />
-                                                {t('copied')}
-                                              </>
-                                            ) : (
-                                              <>
-                                                <Copy className="w-3 h-3" />
-                                                {t('copy')}
-                                              </>
-                                            )}
-                                          </button>
+                                        <div className="text-[11px] font-semibold text-[var(--label-secondary)]">
+                                          {t('iosReceiveTitle')}
                                         </div>
-
-                                        <div className="flex items-center justify-between gap-2 rounded-lg bg-[var(--bg-elevated)] border border-[var(--hairline)] px-2.5 py-2">
-                                          <div className="min-w-0">
-                                            <div className="text-[10.5px] font-semibold uppercase tracking-wider text-[var(--label-secondary)]">
-                                              {t('ntfyTopicLabel')}
-                                            </div>
-                                            <div dir="ltr" className="text-[12px] font-mono text-[var(--label-primary)] truncate">
-                                              {device.topic}
-                                            </div>
-                                          </div>
-                                          <button
-                                            type="button"
-                                            onClick={() => copyValue(`ntfy-topic-${device.id}`, device.topic)}
-                                            aria-label={t('copyTopicAria')}
-                                            className="pressable min-h-[32px] px-2.5 rounded-md bg-[var(--bg-secondary)] text-[12px] font-medium text-[var(--label-primary)] inline-flex items-center gap-1 shrink-0"
-                                          >
-                                            {copiedKey === `ntfy-topic-${device.id}` ? (
-                                              <>
-                                                <Check className="w-3.5 h-3.5 text-[var(--success)]" />
-                                                {t('copied')}
-                                              </>
-                                            ) : (
-                                              <>
-                                                <Copy className="w-3 h-3" />
-                                                {t('copy')}
-                                              </>
-                                            )}
-                                          </button>
-                                        </div>
+                                        <CopyInfoRow
+                                          label={t('ntfyServerLabel')}
+                                          value={resolvedServerUrl}
+                                          ariaLabel={t('copyServerAria')}
+                                          isCopied={copiedKey === `server-${device.id}`}
+                                          onCopy={() => copyValue(`server-${device.id}`, resolvedServerUrl)}
+                                          t={t}
+                                        />
+                                        <CopyInfoRow
+                                          label={t('ntfyTopicLabel')}
+                                          value={device.topic}
+                                          ariaLabel={t('copyTopicAria')}
+                                          isCopied={copiedKey === `ntfy-topic-${device.id}`}
+                                          onCopy={() => copyValue(`ntfy-topic-${device.id}`, device.topic)}
+                                          t={t}
+                                        />
                                       </div>
 
                                       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -693,6 +691,51 @@ export function DeviceManagerSheet({
                                             </>
                                           )}
                                         </button>
+                                      </div>
+
+                                      <div className="pt-2.5 border-t border-[var(--hairline)] space-y-1.5">
+                                        <div className="flex flex-wrap items-center justify-between gap-2">
+                                          <div className="text-[11px] font-semibold text-[var(--label-secondary)]">
+                                            {t('iosShortcutTitle')}
+                                          </div>
+                                          {IOS_SHORTCUT_TEMPLATE_URL && (
+                                            <a
+                                              href={IOS_SHORTCUT_TEMPLATE_URL}
+                                              target="_blank"
+                                              rel="noopener noreferrer"
+                                              className="pressable inline-flex items-center gap-1 text-[11.5px] font-semibold text-[var(--accent)] hover:underline"
+                                            >
+                                              <ExternalLink className="w-3 h-3" />
+                                              {t('openShortcutTemplate')}
+                                            </a>
+                                          )}
+                                        </div>
+                                        <CopyInfoRow
+                                          label={t('iosShortcutUrlLabel')}
+                                          value={`${resolvedServerUrl}/api/devices?format=shortcuts&exclude_type=iphone`}
+                                          ariaLabel={t('copyShortcutUrlAria')}
+                                          isCopied={copiedKey === `sc-url-${device.id}`}
+                                          onCopy={() =>
+                                            copyValue(
+                                              `sc-url-${device.id}`,
+                                              `${resolvedServerUrl}/api/devices?format=shortcuts&exclude_type=iphone`
+                                            )
+                                          }
+                                          t={t}
+                                        />
+                                        {setupData.hasRealKey && (
+                                          <CopyInfoRow
+                                            label={t('iosShortcutKeyLabel')}
+                                            value={apiKey}
+                                            ariaLabel={t('copyShortcutKeyAria')}
+                                            isCopied={copiedKey === `sc-key-${device.id}`}
+                                            onCopy={() => copyValue(`sc-key-${device.id}`, apiKey)}
+                                            t={t}
+                                          />
+                                        )}
+                                        <p className="text-[11px] text-[var(--label-secondary)] leading-snug">
+                                          {t('iosPwaTip')}
+                                        </p>
                                       </div>
                                     </div>
                                   )}

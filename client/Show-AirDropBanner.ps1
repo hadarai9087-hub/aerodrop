@@ -14,6 +14,7 @@ param(
     [string]$ActionType = "File",
     [int]$ItemCount = 1,
     [string]$BatchPaths = "",
+    [string]$Language = "",
     [string]$PayloadB64 = ""
 )
 
@@ -26,8 +27,53 @@ if ($PayloadB64) {
         if ($payloadObj.FileName)    { $FileName = [string]$payloadObj.FileName }
         if ($payloadObj.TextContent) { $TextContent = [string]$payloadObj.TextContent }
         if ($payloadObj.LinkUrl)     { $LinkUrl = [string]$payloadObj.LinkUrl }
+        if ($payloadObj.Language)    { $Language = [string]$payloadObj.Language }
     } catch {}
 }
+
+if (-not $Language) {
+    try {
+        $cfgFile = Join-Path $env:LOCALAPPDATA "AirDrop-Relay\config.json"
+        if (Test-Path $cfgFile) {
+            $cfgObj = Get-Content $cfgFile -Raw -Encoding UTF8 | ConvertFrom-Json
+            if ($cfgObj.Language) { $Language = [string]$cfgObj.Language }
+        }
+    } catch {}
+}
+$uiLang = if ($Language -eq "he") { "he" } else { "en" }
+
+$bannerStrings = @{
+    en = @{
+        JustNow      = " • just now"
+        Copy         = "Copy"
+        Copied       = "Copied ✓"
+        SaveAs       = "Save As..."
+        SavedMulti   = "Saved ✓"
+        SavedSingle  = "Saved ✓"
+        Open         = "Open"
+        OpenFolder   = "Open Folder"
+        FolderDesc   = "Choose where to save all {0} items from AirDrop"
+        FileFilter1  = "{0} file (*{0})|*{0}|All Files (*.*)|*.*"
+        AllFilter    = "All Files (*.*)|*.*"
+        SaveTitle    = "Save AeroDrop file as..."
+    }
+    he = @{
+        JustNow      = " • הרגע"
+        Copy         = "העתק"
+        Copied       = "הועתק ✓"
+        SaveAs       = "שמור בשם..."
+        SavedMulti   = "נשמרו ✓"
+        SavedSingle  = "נשמר ✓"
+        Open         = "פתח"
+        OpenFolder   = "פתח תיקייה"
+        FolderDesc   = "בחר היכן לשמור את כל {0} הקבצים מ-AirDrop"
+        FileFilter1  = "קובץ {0} (*{0})|*{0}|כל הקבצים (*.*)|*.*"
+        AllFilter    = "כל הקבצים (*.*)|*.*"
+        SaveTitle    = "שמור קובץ מ-AirDrop בשם..."
+    }
+}
+$L = $bannerStrings[$uiLang]
+$safeJustNow = [System.Security.SecurityElement]::Escape($L.JustNow)
 
 $safeTitle    = [System.Security.SecurityElement]::Escape($Title)
 $safeSubtitle = [System.Security.SecurityElement]::Escape($Subtitle)
@@ -164,7 +210,7 @@ $xaml = @"
                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="10,0,8,0">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="$safeTitle" FontSize="13.5" FontWeight="SemiBold" Foreground="#FFFFFF" FontFamily="Segoe UI Variable Display, Segoe UI"/>
-                            <TextBlock Text=" • הרגע" FontSize="11" Foreground="#86868B" FontFamily="Segoe UI" VerticalAlignment="Center" Margin="4,1,0,0"/>
+                            <TextBlock Text="$safeJustNow" FontSize="11" Foreground="#86868B" FontFamily="Segoe UI" VerticalAlignment="Center" Margin="4,1,0,0"/>
                         </StackPanel>
                         <TextBlock Text="$safeSubtitle" FontSize="12" Foreground="#C7C7CC" FontFamily="Segoe UI" Margin="0,1,0,0" TextTrimming="CharacterEllipsis"/>
                         <TextBlock Text="$safeFileName" FontSize="11.5" Foreground="$contentColor" FontWeight="SemiBold" FontFamily="Segoe UI" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"/>
@@ -173,7 +219,7 @@ $xaml = @"
                     <!-- 3. כפתורי פעולה: שמור בשם, פתח / העתק, סגירה -->
                     <StackPanel Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Right" Orientation="Horizontal">
                         <!-- כפתור העתק (מופיע בלינקים וטקסט) -->
-                        <Button Name="CopyBtn" Content="העתק" MinWidth="48" Height="28" Background="#38383C" Foreground="#FFFFFF" 
+                        <Button Name="CopyBtn" Content="$($L.Copy)" MinWidth="48" Height="28" Background="#38383C" Foreground="#FFFFFF" 
                                 FontFamily="Segoe UI" FontSize="12" FontWeight="SemiBold" BorderThickness="0" Margin="0,0,6,0" Cursor="Hand" Visibility="Collapsed">
                             <Button.Template>
                                 <ControlTemplate TargetType="Button">
@@ -193,7 +239,7 @@ $xaml = @"
                         </Button>
 
                         <!-- כפתור שמור בשם... (מופיע בקבצים) -->
-                        <Button Name="SaveAsBtn" Content="שמור בשם..." Height="28" Background="#2C2C2E" Foreground="#E5E5EA" 
+                        <Button Name="SaveAsBtn" Content="$($L.SaveAs)" Height="28" Background="#2C2C2E" Foreground="#E5E5EA" 
                                 FontFamily="Segoe UI" FontSize="11.5" FontWeight="SemiBold" BorderThickness="0" Margin="0,0,6,0" Cursor="Hand" Visibility="Collapsed">
                             <Button.Template>
                                 <ControlTemplate TargetType="Button">
@@ -214,7 +260,7 @@ $xaml = @"
                         </Button>
 
                         <!-- כפתור ראשי (פתח או העתק לפי הקשר) -->
-                        <Button Name="OpenBtn" Content="פתח" MinWidth="48" Height="28" Background="#38383C" Foreground="#FFFFFF" 
+                        <Button Name="OpenBtn" Content="$($L.Open)" MinWidth="48" Height="28" Background="#38383C" Foreground="#FFFFFF" 
                                 FontFamily="Segoe UI" FontSize="12" FontWeight="SemiBold" BorderThickness="0" Margin="0,0,6,0" Cursor="Hand">
                             <Button.Template>
                                 <ControlTemplate TargetType="Button">
@@ -342,7 +388,7 @@ try {
                 }
             }
             if ($targetButton) {
-                $targetButton.Content = "הועתק ✓"
+                $targetButton.Content = $L.Copied
                 $targetButton.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#30D158")
             }
             $timer = New-Object System.Windows.Threading.DispatcherTimer
@@ -365,8 +411,7 @@ try {
 
     # הגדרת כפתורים והתנהגות לפי סוג הפעולה
     if ($ActionType -eq "Text" -or (-not $FilePath -and -not $LinkUrl)) {
-        # טקסט חופשי: כפתור ראשי "העתק"
-        $openBtn.Content = "העתק"
+        $openBtn.Content = $L.Copy
         $copyBtn.Visibility = [System.Windows.Visibility]::Collapsed
         $saveAsBtn.Visibility = [System.Windows.Visibility]::Collapsed
         
@@ -376,9 +421,8 @@ try {
         $cardBorder.Add_MouseDown($actionText)
 
     } elseif ($ActionType -eq "Link" -or $LinkUrl) {
-        # קישור: כפתור "העתק" וגם כפתור "פתח"
         $linkPayload = if ($LinkUrl) { $LinkUrl } else { $FileName }
-        $openBtn.Content = "פתח"
+        $openBtn.Content = $L.Open
         $copyBtn.Visibility = [System.Windows.Visibility]::Visible
         $saveAsBtn.Visibility = [System.Windows.Visibility]::Collapsed
         
@@ -392,19 +436,16 @@ try {
         })
 
     } else {
-        # קובץ / תמונה / אצווה: כפתור "פתח" + כפתור "שמור בשם..."
-        $openBtn.Content = if ($isMulti) { "פתח תיקייה" } else { "פתח" }
+        $openBtn.Content = if ($isMulti) { $L.OpenFolder } else { $L.Open }
         $copyBtn.Visibility = [System.Windows.Visibility]::Collapsed
         $saveAsBtn.Visibility = [System.Windows.Visibility]::Visible
 
-        # פונקציית שמור בשם (Save As)
         $saveAsBtn.Add_Click({
             try { $countdownAnim.Pause($window) } catch {}
             
             if ($isMulti) {
-                # שמור בשם עבור אצווה: בחירת תיקיית יעד לכל הקבצים
                 $fbd = New-Object System.Windows.Forms.FolderBrowserDialog
-                $fbd.Description = "בחר היכן לשמור את כל $ItemCount הקבצים מ-AirDrop"
+                $fbd.Description = ($L.FolderDesc -f $ItemCount)
                 $fbd.ShowNewFolderButton = $true
                 if ($FilePath -and (Test-Path $FilePath)) {
                     $fbd.SelectedPath = [System.IO.Path]::GetDirectoryName($FilePath)
@@ -422,7 +463,7 @@ try {
                             Copy-Item -Path $f -Destination $dest -Force
                         }
                     }
-                    $saveAsBtn.Content = "נשמרו ✓"
+                    $saveAsBtn.Content = $L.SavedMulti
                     $saveAsBtn.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#30D158")
                     $saveAsBtn.Foreground = [System.Windows.Media.Brushes]::White
                     
@@ -436,7 +477,6 @@ try {
                 $topForm.Dispose()
 
             } else {
-                # שמור בשם עבור קובץ בודד
                 $sfd = New-Object System.Windows.Forms.SaveFileDialog
                 $sfd.FileName = [System.IO.Path]::GetFileName($FilePath)
                 if ($FilePath -and (Test-Path $FilePath)) {
@@ -444,11 +484,11 @@ try {
                 }
                 $ext = [System.IO.Path]::GetExtension($FilePath)
                 if ($ext) {
-                    $sfd.Filter = "קובץ $ext (*$ext)|*$ext|כל הקבצים (*.*)|*.*"
+                    $sfd.Filter = ($L.FileFilter1 -f $ext)
                 } else {
-                    $sfd.Filter = "כל הקבצים (*.*)|*.*"
+                    $sfd.Filter = $L.AllFilter
                 }
-                $sfd.Title = "שמור קובץ מ-AirDrop בשם..."
+                $sfd.Title = $L.SaveTitle
 
                 $topForm = New-Object System.Windows.Forms.Form
                 $topForm.TopMost = $true
@@ -457,7 +497,7 @@ try {
                 if ($sfd.ShowDialog($topForm) -eq [System.Windows.Forms.DialogResult]::OK) {
                     try {
                         Copy-Item -Path $FilePath -Destination $sfd.FileName -Force
-                        $saveAsBtn.Content = "נשמר ✓"
+                        $saveAsBtn.Content = $L.SavedSingle
                         $saveAsBtn.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#30D158")
                         $saveAsBtn.Foreground = [System.Windows.Media.Brushes]::White
                         

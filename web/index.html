@@ -32,7 +32,7 @@
 
           var l = localStorage.getItem('aerodrop_lang');
           if (l !== 'he' && l !== 'en') {
-            l = navigator.language && navigator.language.toLowerCase().indexOf('he') === 0 ? 'he' : 'en';
+            l = 'en';
           }
           document.documentElement.lang = l;
           document.documentElement.dir = l === 'he' ? 'rtl' : 'ltr';
