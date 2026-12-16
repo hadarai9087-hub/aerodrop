@@ -358,18 +358,75 @@ function Resolve-SafeDestinationPath([string]$rawName, [string]$mimeType, [strin
 # 4. Compiled C# Zero-CPU Engine (Keep-Alive HttpClient + Async WS + Power Hook)
 # =========================================================================
 if (-not ("AeroDropEngine" -as [type])) {
-    Add-Type -ReferencedAssemblies @("System.Net.Http", "System.Windows.Forms", "System.Core") -TypeDefinition @'
+    Add-Type -ReferencedAssemblies @("System.Net.Http", "System.Windows.Forms", "System.Core", "System.Drawing") -TypeDefinition @'
 using System;
+using System.Drawing;
+using System.Drawing.Imaging;
 using System.IO;
 using System.Net;
 using System.Net.Http;
 using System.Net.NetworkInformation;
 using System.Net.WebSockets;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using Microsoft.Win32;
+
+[ComImport, InterfaceType(ComInterfaceType.InterfaceIsIUnknown), Guid("bcc18b79-ba16-442f-80c4-8a59c30c463b")]
+internal interface IShellItemImageFactory
+{
+    [PreserveSig]
+    int GetImage([In, MarshalAs(UnmanagedType.Struct)] SIZE size, [In] int flags, [Out] out IntPtr phbm);
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct SIZE
+{
+    public int cx;
+    public int cy;
+}
+
+public static class ShellThumbExtractor
+{
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode, PreserveSig = false)]
+    private static extern void SHCreateItemFromParsingName(
+        string pszPath,
+        IntPtr pbc,
+        ref Guid riid,
+        [MarshalAs(UnmanagedType.Interface)] out IShellItemImageFactory ppv);
+
+    [DllImport("gdi32.dll")]
+    private static extern bool DeleteObject(IntPtr hObject);
+
+    public static bool TrySaveThumbnail(string filePath, string outPng, int width, int height)
+    {
+        IntPtr hBmp = IntPtr.Zero;
+        try
+        {
+            Guid iid = new Guid("bcc18b79-ba16-442f-80c4-8a59c30c463b");
+            IShellItemImageFactory factory;
+            SHCreateItemFromParsingName(filePath, IntPtr.Zero, ref iid, out factory);
+            SIZE sz = new SIZE { cx = width, cy = height };
+            int hr = factory.GetImage(sz, 0x08 | 0x01, out hBmp);
+            if (hr != 0 || hBmp == IntPtr.Zero) return false;
+            using (Bitmap raw = Image.FromHbitmap(hBmp))
+            {
+                raw.Save(outPng, ImageFormat.Png);
+            }
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+        finally
+        {
+            if (hBmp != IntPtr.Zero) DeleteObject(hBmp);
+        }
+    }
+}
 
 public sealed class PowerBroadcastWindow : NativeWindow
 {
@@ -760,7 +817,8 @@ function Trigger-Banner {
         [string]$TextContent = "",
         [string]$ActionType = "File",
         [int]$ItemCount = 1,
-        [string]$BatchPaths = ""
+        [string]$BatchPaths = "",
+        [object[]]$Items = @()
     )
 
     if (-not (Test-Path $BannerScript)) { return }
@@ -776,8 +834,11 @@ function Trigger-Banner {
         TextContent = $TextContent
         LinkUrl     = $LinkUrl
         Language    = $script:config.Language
-    } | ConvertTo-Json -Compress
-    $payloadB64 = [System.Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes($payloadObj))
+        Items       = @($Items)
+    } | ConvertTo-Json -Depth 6 -Compress
+
+    $payloadFile = Join-Path $env:TEMP ("aerodrop_banner_" + [Guid]::NewGuid().ToString("N").Substring(0, 10) + ".json")
+    [System.IO.File]::WriteAllText($payloadFile, $payloadObj, [System.Text.UTF8Encoding]::new($false))
 
     $argList = @(
         "-NoProfile",
@@ -788,7 +849,7 @@ function Trigger-Banner {
         "-ActionType", "`"$ActionType`"",
         "-ItemCount", "$ItemCount",
         "-Language", "`"$($script:config.Language)`"",
-        "-PayloadB64", "`"$payloadB64`""
+        "-PayloadFile", "`"$payloadFile`""
     )
     if ($FilePath)      { $argList += "-FilePath", "`"$FilePath`"" }
     if ($ThumbnailPath) { $argList += "-ThumbnailPath", "`"$ThumbnailPath`"" }
@@ -984,69 +1045,108 @@ $notifyIcon.Add_MouseUp({
     }
 })
 
-# Batching queue for multi-item bursts
+# Batching queue for single & multi-item bursts (photos, videos, files, text, links)
 $script:batchQueue = [System.Collections.ArrayList]::new()
+$script:activeDownloads = 0
+$script:batchWaitTicks = 0
 $script:batchTimer = New-Object System.Windows.Forms.Timer
-$script:batchTimer.Interval = 950
+$script:batchTimer.Interval = 700
 $script:batchTimer.Add_Tick({
     $script:batchTimer.Stop()
     if ($script:batchQueue.Count -eq 0) { return }
+
+    if ($script:activeDownloads -gt 0 -and $script:batchWaitTicks -lt 10) {
+        $script:batchWaitTicks++
+        $script:batchTimer.Interval = 450
+        $script:batchTimer.Start()
+        return
+    }
+    $script:batchWaitTicks = 0
 
     $items = @($script:batchQueue)
     $script:batchQueue.Clear()
 
     if ($items.Count -eq 1) {
         $it = $items[0]
-        Trigger-Banner -Title "AirDrop" -Subtitle $it.Subtitle -FileName $it.FileName -FilePath $it.FilePath -ThumbnailPath $it.ThumbnailPath -ActionType "File" -ItemCount 1
+        Trigger-Banner -Title "AirDrop" -Subtitle $it.Subtitle -FileName $it.FileName `
+            -FilePath $it.FilePath -ThumbnailPath $it.ThumbnailPath `
+            -LinkUrl $it.LinkUrl -TextContent $it.TextContent `
+            -ActionType $it.Kind -ItemCount 1 -Items $items
     } else {
         $count = $items.Count
-        $imageCount = @($items | Where-Object { $_.IsImage }).Count
-        $batchLabel = if ($imageCount -eq $count) {
-            (Get-UiText "BatchPhotos") -f $count
-        } elseif ($imageCount -gt 0) {
-            (Get-UiText "BatchMixed") -f $count, $imageCount
-        } else {
-            (Get-UiText "BatchFiles") -f $count
-        }
-        $lastItem = $items[-1]
         $firstItem = $items[0]
-        $thumb = if ($lastItem.ThumbnailPath) { $lastItem.ThumbnailPath } else { $firstItem.ThumbnailPath }
-        $subtitle = "$($firstItem.Subtitle) • $((Get-UiText 'BatchItemsSub') -f $count)"
-        $allPaths = ($items | ForEach-Object { $_.FilePath }) -join "|"
+        $fileItems = @($items | Where-Object { $_.FilePath })
+        $mediaItem = @($items | Where-Object { $_.ThumbnailPath })[-1]
+        $firstPath = if ($fileItems.Count -gt 0) { $fileItems[0].FilePath } else { "" }
+        $thumb = if ($mediaItem) { $mediaItem.ThumbnailPath } else { "" }
+        $allPaths = ($fileItems | ForEach-Object { $_.FilePath }) -join "|"
 
-        Trigger-Banner -Title "AirDrop" -Subtitle $subtitle -FileName $batchLabel -FilePath $firstItem.FilePath -ThumbnailPath $thumb -ActionType "File" -ItemCount $count -BatchPaths $allPaths
+        Trigger-Banner -Title "AirDrop" -Subtitle $firstItem.Subtitle -FileName "" `
+            -FilePath $firstPath -ThumbnailPath $thumb `
+            -ActionType "Collection" -ItemCount $count -BatchPaths $allPaths -Items $items
     }
 })
 
 $script:processedIds = New-Object 'System.Collections.Generic.HashSet[string]'
-$script:activeDownloads = [System.Collections.ArrayList]::new()
+
+function Queue-BurstItem([hashtable]$item) {
+    $script:batchQueue.Add($item) | Out-Null
+    $script:batchWaitTicks = 0
+    $script:batchTimer.Stop()
+    $script:batchTimer.Interval = 700
+    $script:batchTimer.Start()
+}
+
+function New-ItemThumbnail([string]$savePath, [string]$kind) {
+    $thumbPath = ""
+    if ($kind -eq "Photo" -or $kind -eq "Video" -or ([System.IO.Path]::GetExtension($savePath) -match "^\.pdf$")) {
+        $thumbPath = [System.IO.Path]::Combine($env:TEMP, "aerodrop_thumb_" + [Guid]::NewGuid().ToString("N").Substring(0, 10) + ".png")
+        $okShell = $false
+        try { $okShell = [ShellThumbExtractor]::TrySaveThumbnail($savePath, $thumbPath, 260, 196) } catch {}
+        if (-not $okShell -and $kind -eq "Photo") {
+            try {
+                $img = [System.Drawing.Image]::FromFile($savePath)
+                $thumb = $img.GetThumbnailImage(260, 196, $null, [IntPtr]::Zero)
+                $thumb.Save($thumbPath, [System.Drawing.Imaging.ImageFormat]::Png)
+                $img.Dispose()
+                $thumb.Dispose()
+                $okShell = $true
+            } catch {}
+        }
+        if (-not $okShell -and (Test-Path -LiteralPath $thumbPath)) {
+            Remove-Item -LiteralPath $thumbPath -Force -ErrorAction SilentlyContinue
+            $thumbPath = ""
+        } elseif (-not $okShell) {
+            $thumbPath = ""
+        }
+    }
+    return $thumbPath
+}
 
 function Complete-FileArrival([string]$savePath, [string]$subtitle) {
     $fileName = [System.IO.Path]::GetFileName($savePath)
-    $ext = [System.IO.Path]::GetExtension($savePath)
-    $thumbPath = ""
-    $isImage = ($ext -match "\.(jpg|jpeg|png|bmp|gif|webp)$")
-    if ($isImage) {
-        try {
-            $img = [System.Drawing.Image]::FromFile($savePath)
-            $thumb = $img.GetThumbnailImage(96, 96, $null, [IntPtr]::Zero)
-            $thumbPath = [System.IO.Path]::Combine($env:TEMP, "thumb_$([System.IO.Path]::GetFileNameWithoutExtension($fileName)).png")
-            $thumb.Save($thumbPath, [System.Drawing.Imaging.ImageFormat]::Png)
-            $img.Dispose()
-            $thumb.Dispose()
-        } catch {}
+    $ext = ([System.IO.Path]::GetExtension($savePath)).ToLowerInvariant()
+    $kind = if ($ext -match "^\.(jpg|jpeg|png|bmp|gif|webp|heic|tif|tiff)$") {
+        "Photo"
+    } elseif ($ext -match "^\.(mp4|mov|m4v|mkv|webm|avi|wmv)$") {
+        "Video"
+    } else {
+        "File"
     }
+    $thumbPath = New-ItemThumbnail -savePath $savePath -kind $kind
+    $sizeBytes = 0L
+    try { $sizeBytes = (Get-Item -LiteralPath $savePath).Length } catch {}
 
-    $script:batchQueue.Add(@{
+    Queue-BurstItem @{
+        Kind          = $kind
         FileName      = $fileName
         FilePath      = $savePath
         ThumbnailPath = $thumbPath
+        LinkUrl       = ""
+        TextContent   = ""
         Subtitle      = $subtitle
-        IsImage       = $isImage
-    }) | Out-Null
-
-    $script:batchTimer.Stop()
-    $script:batchTimer.Start()
+        SizeBytes     = $sizeBytes
+    }
 }
 
 $onStatusCb = [System.Action[string]]{
@@ -1097,6 +1197,7 @@ $onMessageCb = [System.Action[string]]{
             }
         }
 
+        $script:activeDownloads++
         $dlTask = $script:engine.DownloadFileAsync([string]$data.attachment.url, $savePath)
         $dlTimer = New-Object System.Windows.Forms.Timer
         $dlTimer.Interval = 50
@@ -1107,6 +1208,7 @@ $onMessageCb = [System.Action[string]]{
             if (-not $meta.Task.IsCompleted) { return }
             $s.Stop()
             $s.Dispose()
+            $script:activeDownloads = [Math]::Max(0, $script:activeDownloads - 1)
             if (-not $meta.Task.IsFaulted -and (Test-Path -LiteralPath $meta.SavePath)) {
                 Complete-FileArrival -savePath $meta.SavePath -subtitle $meta.Subtitle
             }
@@ -1116,21 +1218,15 @@ $onMessageCb = [System.Action[string]]{
     # 2. URL Link
     } elseif ($data.message -and (([string]$data.message).Trim() -match "^https?://")) {
         $link = ([string]$data.message).Trim()
-        if ($script:batchQueue.Count -gt 0) {
-            $destFolder = if (Test-Path $script:config.SaveDirectory) { $script:config.SaveDirectory } else { $defaultDownloads }
-            $linkFile = Resolve-SafeDestinationPath -rawName "AeroDrop_Link_$(Get-Date -Format 'yyyyMMdd_HHmmss').url" -mimeType "text/plain" -destFolder $destFolder
-            "[InternetShortcut]`nURL=$link" | Out-File -FilePath $linkFile -Encoding ASCII
-            $script:batchQueue.Add(@{
-                FileName      = [System.IO.Path]::GetFileName($linkFile)
-                FilePath      = $linkFile
-                ThumbnailPath = ""
-                Subtitle      = $subtitle
-                IsImage       = $false
-            }) | Out-Null
-            $script:batchTimer.Stop()
-            $script:batchTimer.Start()
-        } else {
-            Trigger-Banner -Title "AirDrop" -Subtitle $subtitle -FileName $link -LinkUrl $link -ActionType "Link"
+        Queue-BurstItem @{
+            Kind          = "Link"
+            FileName      = $link
+            FilePath      = ""
+            ThumbnailPath = ""
+            LinkUrl       = $link
+            TextContent   = ""
+            Subtitle      = $subtitle
+            SizeBytes     = 0L
         }
 
     # 3. Plain Text
@@ -1139,21 +1235,15 @@ $onMessageCb = [System.Action[string]]{
         if ($script:config.AutoCopyText) {
             try { [System.Windows.Forms.Clipboard]::SetText($txt) } catch {}
         }
-        if ($script:batchQueue.Count -gt 0) {
-            $destFolder = if (Test-Path $script:config.SaveDirectory) { $script:config.SaveDirectory } else { $defaultDownloads }
-            $txtFile = Resolve-SafeDestinationPath -rawName "AeroDrop_Note_$(Get-Date -Format 'yyyyMMdd_HHmmss').txt" -mimeType "text/plain" -destFolder $destFolder
-            [System.IO.File]::WriteAllText($txtFile, $txt, [System.Text.UTF8Encoding]::new($false))
-            $script:batchQueue.Add(@{
-                FileName      = [System.IO.Path]::GetFileName($txtFile)
-                FilePath      = $txtFile
-                ThumbnailPath = ""
-                Subtitle      = $subtitle
-                IsImage       = $false
-            }) | Out-Null
-            $script:batchTimer.Stop()
-            $script:batchTimer.Start()
-        } else {
-            Trigger-Banner -Title "AirDrop" -Subtitle $subtitle -FileName $txt -TextContent $txt -ActionType "Text"
+        Queue-BurstItem @{
+            Kind          = "Text"
+            FileName      = $txt
+            FilePath      = ""
+            ThumbnailPath = ""
+            LinkUrl       = ""
+            TextContent   = $txt
+            Subtitle      = $subtitle
+            SizeBytes     = 0L
         }
     }
 }
