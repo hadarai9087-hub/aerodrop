@@ -691,23 +691,25 @@ $xaml = @"
                 <StackPanel Margin="18,15,18,15">
                     <!-- Row 1: Header -->
                     <DockPanel LastChildFill="True">
-                        <Border DockPanel.Dock="Left" Width="42" Height="42" CornerRadius="21"
-                                VerticalAlignment="Center" Margin="0,0,12,0">
+                        <Border DockPanel.Dock="Left" Width="42" Height="42" CornerRadius="9.2"
+                                VerticalAlignment="Center" Margin="0,0,12,0" ClipToBounds="True">
                             <Border.Background>
                                 <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                                    <GradientStop Color="#2B9DFF" Offset="0"/>
-                                    <GradientStop Color="#0066E8" Offset="1"/>
+                                    <GradientStop Color="#0A84FF" Offset="0"/>
+                                    <GradientStop Color="#0055D4" Offset="1"/>
                                 </LinearGradientBrush>
                             </Border.Background>
-                            <Canvas Width="42" Height="42">
-                                <Path Stroke="#88FFFFFF" StrokeThickness="1.7" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
-                                      Data="M 10,24.5 A 12,12 0 1 1 32,24.5"/>
-                                <Path Stroke="#CCFFFFFF" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
-                                      Data="M 13.5,24.5 A 8.2,8.2 0 1 1 28.5,24.5"/>
-                                <Path Stroke="#FFFFFF" StrokeThickness="1.9" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
-                                      Data="M 16.8,24.5 A 4.6,4.6 0 1 1 25.2,24.5"/>
-                                <Ellipse Width="4.2" Height="4.2" Fill="#FFFFFF" Canvas.Left="18.9" Canvas.Top="23.2"/>
-                            </Canvas>
+                            <Viewbox Width="42" Height="42" Stretch="Uniform">
+                                <Canvas Width="512" Height="512">
+                                    <Ellipse Canvas.Left="232" Canvas.Top="292" Width="48" Height="48" Fill="#FFFFFF"/>
+                                    <Path Stroke="#FFFFFF" StrokeThickness="26" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                          Data="M 196,276 A 84,84 0 0 1 316,276"/>
+                                    <Path Stroke="#FFFFFF" StrokeThickness="26" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                          Data="M 148,228 A 152,152 0 0 1 364,228"/>
+                                    <Path Stroke="#D1FFFFFF" StrokeThickness="26" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                          Data="M 100,180 A 220,220 0 0 1 412,180"/>
+                                </Canvas>
+                            </Viewbox>
                         </Border>
 
                         <Border Name="CloseBtn" DockPanel.Dock="Right" Width="26" Height="26" CornerRadius="13"
