@@ -920,26 +920,28 @@ function Add-PlayBadge($grid, [int]$sz = 28) {
 
 function Build-CoverFlowVisual([hashtable]$item) {
     $outer = New-Object System.Windows.Controls.Border
-    $outer.Width = 208
-    $outer.Height = 252
-    $outer.CornerRadius = [System.Windows.CornerRadius]::new(0)
-    $outer.BorderThickness = [System.Windows.Thickness]::new(2)
+    $outer.Width = 112
+    $outer.Height = 142
+    $outer.CornerRadius = [System.Windows.CornerRadius]::new(12)
+    $outer.BorderThickness = [System.Windows.Thickness]::new(1.5)
     $outer.BorderBrush = New-Brush $pal.DeckFrameBrush
     $outer.Background = New-Brush $(if ($isLight) { "#FFFFFF" } else { "#1F232B" })
     $outer.Cursor = [System.Windows.Input.Cursors]::Hand
+    $outer.ClipToBounds = $true
 
     $g = New-Object System.Windows.Controls.Grid
     $imgSrc = $null
-    if ($item.ThumbnailPath) { $imgSrc = Load-SafeBitmapImage $item.ThumbnailPath 360 }
-    elseif ($item.Kind -eq "Photo" -and $item.FilePath) { $imgSrc = Load-SafeBitmapImage $item.FilePath 360 }
+    if ($item.ThumbnailPath) { $imgSrc = Load-SafeBitmapImage $item.ThumbnailPath 260 }
+    elseif ($item.Kind -eq "Photo" -and $item.FilePath) { $imgSrc = Load-SafeBitmapImage $item.FilePath 260 }
 
     if ($imgSrc) {
         $ib = New-Object System.Windows.Media.ImageBrush($imgSrc)
         $ib.Stretch = [System.Windows.Media.Stretch]::UniformToFill
         $imgPanel = New-Object System.Windows.Controls.Border
+        $imgPanel.CornerRadius = [System.Windows.CornerRadius]::new(10.5)
         $imgPanel.Background = $ib
         $g.Children.Add($imgPanel) | Out-Null
-        if ($item.Kind -eq "Video") { Add-PlayBadge $g 34 }
+        if ($item.Kind -eq "Video") { Add-PlayBadge $g 28 }
     } elseif ($item.Kind -eq "Text" -or $item.Kind -eq "Link") {
         $lg = New-Object System.Windows.Media.LinearGradientBrush
         $lg.StartPoint = [System.Windows.Point]::new(0, 0)
@@ -949,36 +951,36 @@ function Build-CoverFlowVisual([hashtable]$item) {
         $g.Background = $lg
 
         $sp = New-Object System.Windows.Controls.StackPanel
-        $sp.Margin = [System.Windows.Thickness]::new(16, 18, 16, 16)
+        $sp.Margin = [System.Windows.Thickness]::new(8, 10, 8, 8)
         $sp.VerticalAlignment = [System.Windows.VerticalAlignment]::Center
 
         $hdr = New-Object System.Windows.Controls.Border
-        $hdr.CornerRadius = [System.Windows.CornerRadius]::new(8)
-        $hdr.Padding = [System.Windows.Thickness]::new(8, 3, 8, 3)
+        $hdr.CornerRadius = [System.Windows.CornerRadius]::new(6)
+        $hdr.Padding = [System.Windows.Thickness]::new(6, 2, 6, 2)
         $hdr.Background = New-Brush $pal.CopyBg
         $hdr.HorizontalAlignment = [System.Windows.HorizontalAlignment]::Center
-        $hdr.Margin = [System.Windows.Thickness]::new(0, 0, 0, 12)
+        $hdr.Margin = [System.Windows.Thickness]::new(0, 0, 0, 7)
         $hdrTxt = New-Object System.Windows.Controls.TextBlock
-        $hdrTxt.Text = if ($item.Kind -eq "Link") { "🔗  $($T.ExtLink)" } else { "📝  $($T.ExtText)" }
+        $hdrTxt.Text = if ($item.Kind -eq "Link") { "🔗 $($T.ExtLink)" } else { "📝 $($T.ExtText)" }
         $hdrTxt.FontFamily = New-Object System.Windows.Media.FontFamily("Segoe UI")
-        $hdrTxt.FontSize = 12
+        $hdrTxt.FontSize = 9.5
         $hdrTxt.FontWeight = [System.Windows.FontWeights]::Bold
         $hdrTxt.Foreground = New-Brush $pal.CopyText
         $hdr.Child = $hdrTxt
         $sp.Children.Add($hdr) | Out-Null
 
         $previewTxt = if ($item.Kind -eq "Link") { $item.LinkUrl } else { ($item.TextContent -replace "\r?\n", " ").Trim() }
-        if ($previewTxt.Length -gt 120) { $previewTxt = $previewTxt.Substring(0, 117) + "..." }
+        if ($previewTxt.Length -gt 75) { $previewTxt = $previewTxt.Substring(0, 72) + "..." }
         $body = New-Object System.Windows.Controls.TextBlock
         $body.Text = $previewTxt
         $body.FontFamily = New-Object System.Windows.Media.FontFamily("Segoe UI")
-        $body.FontSize = 13.5
+        $body.FontSize = 10.5
         $body.FontWeight = [System.Windows.FontWeights]::Medium
         $body.Foreground = New-Brush $(if ($item.Kind -eq "Link") { $pal.CopyText } else { $pal.TextPrimary })
         $body.TextWrapping = [System.Windows.TextWrapping]::Wrap
         $body.TextAlignment = [System.Windows.TextAlignment]::Center
         $body.FlowDirection = if ($previewTxt -match "[\u0590-\u05FF]") { [System.Windows.FlowDirection]::RightToLeft } else { [System.Windows.FlowDirection]::LeftToRight }
-        $body.MaxHeight = 148
+        $body.MaxHeight = 84
         $body.TextTrimming = [System.Windows.TextTrimming]::CharacterEllipsis
         $sp.Children.Add($body) | Out-Null
         $g.Children.Add($sp) | Out-Null
@@ -997,29 +999,30 @@ function Build-CoverFlowVisual([hashtable]$item) {
         $sp = New-Object System.Windows.Controls.StackPanel
         $sp.HorizontalAlignment = [System.Windows.HorizontalAlignment]::Center
         $sp.VerticalAlignment = [System.Windows.VerticalAlignment]::Center
-        $sp.Margin = [System.Windows.Thickness]::new(14)
+        $sp.Margin = [System.Windows.Thickness]::new(8)
 
         $pill = New-Object System.Windows.Controls.Border
-        $pill.CornerRadius = [System.Windows.CornerRadius]::new(10)
-        $pill.Padding = [System.Windows.Thickness]::new(14, 7, 14, 7)
+        $pill.CornerRadius = [System.Windows.CornerRadius]::new(7)
+        $pill.Padding = [System.Windows.Thickness]::new(9, 4, 9, 4)
         $pill.Background = New-Brush $badgeHex
         $pill.HorizontalAlignment = [System.Windows.HorizontalAlignment]::Center
         $pt = New-Object System.Windows.Controls.TextBlock
-        $pt.Text = $ext; $pt.FontSize = 18; $pt.FontWeight = [System.Windows.FontWeights]::Bold; $pt.Foreground = [System.Windows.Media.Brushes]::White
+        $pt.Text = $ext; $pt.FontSize = 12; $pt.FontWeight = [System.Windows.FontWeights]::Bold; $pt.Foreground = [System.Windows.Media.Brushes]::White
         $pill.Child = $pt
 
         $fn = New-Object System.Windows.Controls.TextBlock
-        $fn.Text = $item.FileName; $fn.FontSize = 13; $fn.FontWeight = [System.Windows.FontWeights]::SemiBold
-        $fn.Foreground = New-Brush $pal.TextPrimary; $fn.Margin = [System.Windows.Thickness]::new(0, 14, 0, 0)
+        $fn.Text = $item.FileName; $fn.FontSize = 10; $fn.FontWeight = [System.Windows.FontWeights]::SemiBold
+        $fn.Foreground = New-Brush $pal.TextPrimary; $fn.Margin = [System.Windows.Thickness]::new(0, 8, 0, 0)
         $fn.TextWrapping = [System.Windows.TextWrapping]::Wrap; $fn.TextAlignment = [System.Windows.TextAlignment]::Center
-        $fn.MaxHeight = 64; $fn.TextTrimming = [System.Windows.TextTrimming]::CharacterEllipsis
+        $fn.MaxHeight = 44; $fn.TextTrimming = [System.Windows.TextTrimming]::CharacterEllipsis
         $sp.Children.Add($pill) | Out-Null
         $sp.Children.Add($fn) | Out-Null
         $g.Children.Add($sp) | Out-Null
     }
 
-    # Perspective Depth Dimming Scrim (opaque black with animated Opacity = zero Z-Buffer alpha leak)
+    # Progressive depth dimming scrim
     $dimScrim = New-Object System.Windows.Controls.Border
+    $dimScrim.CornerRadius = [System.Windows.CornerRadius]::new(10.5)
     $dimScrim.Background = [System.Windows.Media.Brushes]::Black
     $dimScrim.Opacity = 0.0
     $dimScrim.IsHitTestVisible = $false
@@ -1030,29 +1033,28 @@ function Build-CoverFlowVisual([hashtable]$item) {
 }
 
 # =========================================================================
-# 6. Hero Stage Builder: 3D Cover Flow Carousel (2+) OR Single Card (1)
+# 6. Hero Stage Builder: Crisp Stacked Cover Flow Cards (2+) OR Single Card (1)
 # =========================================================================
 $script:cfItems = [System.Collections.Generic.List[object]]::new()
 $script:activeCfIndex = 0
-$script:viewport3d = $null
 
 function Get-CoverFlowPose([int]$offset) {
     $abs = [Math]::Abs($offset)
     $sgn = if ($offset -lt 0) { -1.0 } elseif ($offset -gt 0) { 1.0 } else { 0.0 }
 
     switch ($abs) {
-        0 { return @{ X = 0.0;         Y = 0.0; Z =  0.55; Angle = 0.0;             Scale = 1.00; Dim = 0.00; Interactive = $true } }
-        1 { return @{ X = $sgn * 1.36; Y = 0.0; Z = -0.26; Angle = -$sgn * 41.0;    Scale = 0.88; Dim = 0.25; Interactive = $true } }
-        2 { return @{ X = $sgn * 2.12; Y = 0.0; Z = -0.84; Angle = -$sgn * 46.5;    Scale = 0.78; Dim = 0.48; Interactive = $true } }
-        3 { return @{ X = $sgn * 2.72; Y = 0.0; Z = -1.36; Angle = -$sgn * 50.5;    Scale = 0.70; Dim = 0.68; Interactive = $true } }
+        0 { return @{ X = 0.0;          Y = 0.0;  Z = 50; Scale = 1.00; Dim = 0.00; CardOpacity = 1.0; Interactive = $true } }
+        1 { return @{ X = $sgn * 74.0;  Y = 3.0;  Z = 40; Scale = 0.87; Dim = 0.28; CardOpacity = 1.0; Interactive = $true } }
+        2 { return @{ X = $sgn * 124.0; Y = 6.0;  Z = 30; Scale = 0.75; Dim = 0.50; CardOpacity = 1.0; Interactive = $true } }
+        3 { return @{ X = $sgn * 160.0; Y = 9.0;  Z = 20; Scale = 0.65; Dim = 0.68; CardOpacity = 0.92; Interactive = $true } }
         default {
             return @{
-                X = $sgn * (3.14 + 0.30 * ($abs - 3))
-                Y = 0.0
-                Z = -1.86 - 0.12 * ($abs - 3)
-                Angle = -$sgn * 54.0
-                Scale = 0.56
-                Dim = 0.86
+                X = $sgn * 172.0
+                Y = 12.0
+                Z = 10
+                Scale = 0.55
+                Dim = 0.80
+                CardOpacity = 0.0
                 Interactive = $false
             }
         }
@@ -1064,38 +1066,26 @@ function Set-CoverFlowIndex([int]$targetIdx, [switch]$Instant) {
     $clamped = [Math]::Max(0, [Math]::Min($script:cfItems.Count - 1, $targetIdx))
     $script:activeCfIndex = $clamped
 
-    # Sort Viewport3D children on initial layout (painter's order, zero runtime flicker on anims)
-    if ($Instant -and $script:viewport3d) {
-        $light = $script:viewport3d.Children[0]
-        $ordered = @($script:cfItems | Sort-Object { - [Math]::Abs($_.Index - $clamped) })
-        $script:viewport3d.Children.Clear()
-        $script:viewport3d.Children.Add($light) | Out-Null
-        foreach ($cf in $ordered) {
-            $script:viewport3d.Children.Add($cf.Visual3D) | Out-Null
-        }
-    }
-
-    $dur = if ($Instant) { 1 } else { 240 }
+    $dur = if ($Instant) { 1 } else { 220 }
     foreach ($cf in $script:cfItems) {
         $pose = Get-CoverFlowPose ($cf.Index - $clamped)
         $cf.BasePose = $pose
         $cf.Border.IsHitTestVisible = $pose.Interactive
-        $cf.Border.BorderBrush = New-Brush $(if ($cf.Index -eq $clamped) { $pal.DeckFrameBrush } else { "#55FFFFFF" })
+        [System.Windows.Controls.Panel]::SetZIndex($cf.Border, $pose.Z)
+        $cf.Border.BorderBrush = New-Brush $(if ($cf.Index -eq $clamped) { $pal.DeckFrameBrush } else { "#45FFFFFF" })
 
         if ($Instant) {
-            $cf.Rot.Angle = $pose.Angle
-            $cf.Scale.ScaleX = $pose.Scale; $cf.Scale.ScaleY = $pose.Scale; $cf.Scale.ScaleZ = $pose.Scale
-            $cf.Trans.OffsetX = $pose.X; $cf.Trans.OffsetY = $pose.Y; $cf.Trans.OffsetZ = $pose.Z
+            $cf.Scale.ScaleX = $pose.Scale; $cf.Scale.ScaleY = $pose.Scale
+            $cf.Trans.X = $pose.X; $cf.Trans.Y = $pose.Y
             $cf.Dim.Opacity = $pose.Dim
+            $cf.Border.Opacity = $pose.CardOpacity
         } else {
-            Invoke-EaseAnim $cf.Rot   ([System.Windows.Media.Media3D.AxisAngleRotation3D]::AngleProperty) $pose.Angle $dur
-            Invoke-EaseAnim $cf.Scale ([System.Windows.Media.Media3D.ScaleTransform3D]::ScaleXProperty) $pose.Scale $dur
-            Invoke-EaseAnim $cf.Scale ([System.Windows.Media.Media3D.ScaleTransform3D]::ScaleYProperty) $pose.Scale $dur
-            Invoke-EaseAnim $cf.Scale ([System.Windows.Media.Media3D.ScaleTransform3D]::ScaleZProperty) $pose.Scale $dur
-            Invoke-EaseAnim $cf.Trans ([System.Windows.Media.Media3D.TranslateTransform3D]::OffsetXProperty) $pose.X $dur
-            Invoke-EaseAnim $cf.Trans ([System.Windows.Media.Media3D.TranslateTransform3D]::OffsetYProperty) $pose.Y $dur
-            Invoke-EaseAnim $cf.Trans ([System.Windows.Media.Media3D.TranslateTransform3D]::OffsetZProperty) $pose.Z $dur
-            Invoke-EaseAnim $cf.Dim   ([System.Windows.UIElement]::OpacityProperty) $pose.Dim $dur
+            Invoke-EaseAnim $cf.Scale  ([System.Windows.Media.ScaleTransform]::ScaleXProperty) $pose.Scale $dur
+            Invoke-EaseAnim $cf.Scale  ([System.Windows.Media.ScaleTransform]::ScaleYProperty) $pose.Scale $dur
+            Invoke-EaseAnim $cf.Trans  ([System.Windows.Media.TranslateTransform]::XProperty) $pose.X $dur
+            Invoke-EaseAnim $cf.Trans  ([System.Windows.Media.TranslateTransform]::YProperty) $pose.Y $dur
+            Invoke-EaseAnim $cf.Dim    ([System.Windows.UIElement]::OpacityProperty) $pose.Dim $dur
+            Invoke-EaseAnim $cf.Border ([System.Windows.UIElement]::OpacityProperty) $pose.CardOpacity $dur
         }
     }
 
@@ -1115,11 +1105,11 @@ function Trigger-CoverCardHover($cf, [bool]$entering) {
     $pose = $cf.BasePose
     if (-not $pose) { return }
     if ($entering) {
-        Invoke-EaseAnim $cf.Scale ([System.Windows.Media.Media3D.ScaleTransform3D]::ScaleXProperty) ($pose.Scale * 1.09) 170
-        Invoke-EaseAnim $cf.Scale ([System.Windows.Media.Media3D.ScaleTransform3D]::ScaleYProperty) ($pose.Scale * 1.09) 170
-        Invoke-EaseAnim $cf.Trans ([System.Windows.Media.Media3D.TranslateTransform3D]::OffsetYProperty) ($pose.Y + 0.11) 170
-        Invoke-EaseAnim $cf.Trans ([System.Windows.Media.Media3D.TranslateTransform3D]::OffsetZProperty) ($pose.Z + 0.14) 170
-        Invoke-EaseAnim $cf.Dim   ([System.Windows.UIElement]::OpacityProperty) 0.0 160
+        [System.Windows.Controls.Panel]::SetZIndex($cf.Border, 90)
+        Invoke-EaseAnim $cf.Scale ([System.Windows.Media.ScaleTransform]::ScaleXProperty) 1.05 170
+        Invoke-EaseAnim $cf.Scale ([System.Windows.Media.ScaleTransform]::ScaleYProperty) 1.05 170
+        Invoke-EaseAnim $cf.Trans ([System.Windows.Media.TranslateTransform]::YProperty) -6.0 170
+        Invoke-EaseAnim $cf.Dim   ([System.Windows.UIElement]::OpacityProperty) 0.0 150
         $cf.Border.BorderBrush = New-Brush $pal.DeckFrameHover
 
         $nameHint = if ($cf.Item.Kind -eq "Text") { ($cf.Item.TextContent -replace "\r?\n", " ").Trim() } else { $cf.Item.FileName }
@@ -1129,111 +1119,69 @@ function Trigger-CoverCardHover($cf, [bool]$entering) {
                                    else { $T.HoverItem -f $nameHint }
         $script:StatusLabel.Foreground = New-Brush $pal.DeckFrameHover
     } else {
-        Invoke-EaseAnim $cf.Scale ([System.Windows.Media.Media3D.ScaleTransform3D]::ScaleXProperty) $pose.Scale 200
-        Invoke-EaseAnim $cf.Scale ([System.Windows.Media.Media3D.ScaleTransform3D]::ScaleYProperty) $pose.Scale 200
-        Invoke-EaseAnim $cf.Trans ([System.Windows.Media.Media3D.TranslateTransform3D]::OffsetYProperty) $pose.Y 200
-        Invoke-EaseAnim $cf.Trans ([System.Windows.Media.Media3D.TranslateTransform3D]::OffsetZProperty) $pose.Z 200
+        [System.Windows.Controls.Panel]::SetZIndex($cf.Border, $pose.Z)
+        Invoke-EaseAnim $cf.Scale ([System.Windows.Media.ScaleTransform]::ScaleXProperty) $pose.Scale 200
+        Invoke-EaseAnim $cf.Scale ([System.Windows.Media.ScaleTransform]::ScaleYProperty) $pose.Scale 200
+        Invoke-EaseAnim $cf.Trans ([System.Windows.Media.TranslateTransform]::YProperty) $pose.Y 200
         Invoke-EaseAnim $cf.Dim   ([System.Windows.UIElement]::OpacityProperty) $pose.Dim 200
-        $cf.Border.BorderBrush = New-Brush $(if ($cf.Index -eq $script:activeCfIndex) { $pal.DeckFrameBrush } else { "#55FFFFFF" })
+        $cf.Border.BorderBrush = New-Brush $(if ($cf.Index -eq $script:activeCfIndex) { $pal.DeckFrameBrush } else { "#45FFFFFF" })
         Restore-StatusDefault
     }
 }
 
 if ($totalCount -gt 1) {
-    # 3D Cover Flow Stage Container
-    $stageWrap = New-Object System.Windows.Controls.Border
-    $stageWrap.Height = 162
-    $stageWrap.Width = 396
-    $stageWrap.CornerRadius = [System.Windows.CornerRadius]::new(15)
-    $stageWrap.Background = New-Brush $pal.StageBg
-    $stageWrap.BorderBrush = New-Brush $pal.SurfaceBorder
-    $stageWrap.BorderThickness = [System.Windows.Thickness]::new(1)
-    $stageWrap.ClipToBounds = $true
-    $stageWrap.FlowDirection = [System.Windows.FlowDirection]::LeftToRight
-
-    $vp = New-Object System.Windows.Controls.Viewport3D
-    $vp.ClipToBounds = $true
-    $vp.IsHitTestVisible = $true
-
-    $cam = New-Object System.Windows.Media.Media3D.PerspectiveCamera
-    $cam.Position = [System.Windows.Media.Media3D.Point3D]::new(0, 0, 5.4)
-    $cam.LookDirection = [System.Windows.Media.Media3D.Vector3D]::new(0, 0, -1)
-    $cam.UpDirection = [System.Windows.Media.Media3D.Vector3D]::new(0, 1, 0)
-    $cam.FieldOfView = 36
-    $vp.Camera = $cam
-
-    $lightVis = New-Object System.Windows.Media.Media3D.ModelVisual3D
-    $lightVis.Content = New-Object System.Windows.Media.Media3D.AmbientLight([System.Windows.Media.Colors]::White)
-    $vp.Children.Add($lightVis) | Out-Null
-
-    $sharedMesh = New-Object System.Windows.Media.Media3D.MeshGeometry3D
-    foreach ($p in @(
-        [System.Windows.Media.Media3D.Point3D]::new(-1.04, -1.26, 0),
-        [System.Windows.Media.Media3D.Point3D]::new( 1.04, -1.26, 0),
-        [System.Windows.Media.Media3D.Point3D]::new( 1.04,  1.26, 0),
-        [System.Windows.Media.Media3D.Point3D]::new(-1.04,  1.26, 0)
-    )) { $sharedMesh.Positions.Add($p) }
-    foreach ($uv in @(
-        [System.Windows.Point]::new(0, 1),
-        [System.Windows.Point]::new(1, 1),
-        [System.Windows.Point]::new(1, 0),
-        [System.Windows.Point]::new(0, 0)
-    )) { $sharedMesh.TextureCoordinates.Add($uv) }
-    foreach ($ti in @(0, 1, 2, 0, 2, 3)) { $sharedMesh.TriangleIndices.Add($ti) }
+    $stageGrid = New-Object System.Windows.Controls.Grid
+    $stageGrid.Height = 158
+    $stageGrid.Width = 396
+    $stageGrid.Background = [System.Windows.Media.Brushes]::Transparent
+    $stageGrid.ClipToBounds = $false
+    $stageGrid.FlowDirection = [System.Windows.FlowDirection]::LeftToRight
 
     for ($i = 0; $i -lt $totalCount; $i++) {
         $item = $script:bannerItems[$i]
         $visParts = Build-CoverFlowVisual $item
+        $card = $visParts.Outer
+        $card.HorizontalAlignment = [System.Windows.HorizontalAlignment]::Center
+        $card.VerticalAlignment = [System.Windows.VerticalAlignment]::Center
+        $card.RenderTransformOrigin = [System.Windows.Point]::new(0.5, 0.5)
 
-        $v2d = New-Object System.Windows.Media.Media3D.Viewport2DVisual3D
-        $v2d.Geometry = $sharedMesh
-        $mat = New-Object System.Windows.Media.Media3D.DiffuseMaterial([System.Windows.Media.Brushes]::White)
-        [System.Windows.Media.Media3D.Viewport2DVisual3D]::SetIsVisualHostMaterial($mat, $true)
-        $v2d.Material = $mat
-        $v2d.Visual = $visParts.Outer
-
-        $rotAxis = New-Object System.Windows.Media.Media3D.AxisAngleRotation3D([System.Windows.Media.Media3D.Vector3D]::new(0, 1, 0), 0)
-        $rotT    = New-Object System.Windows.Media.Media3D.RotateTransform3D($rotAxis)
-        $scaleT  = New-Object System.Windows.Media.Media3D.ScaleTransform3D(1, 1, 1)
-        $transT  = New-Object System.Windows.Media.Media3D.TranslateTransform3D(0, 0, 0)
-        $tg      = New-Object System.Windows.Media.Media3D.Transform3DGroup
-        $tg.Children.Add($rotT)   | Out-Null
+        $scaleT = New-Object System.Windows.Media.ScaleTransform(1.0, 1.0)
+        $transT = New-Object System.Windows.Media.TranslateTransform(0.0, 0.0)
+        $tg     = New-Object System.Windows.Media.TransformGroup
         $tg.Children.Add($scaleT) | Out-Null
         $tg.Children.Add($transT) | Out-Null
-        $v2d.Transform = $tg
+        $card.RenderTransform = $tg
 
-        $vp.Children.Add($v2d) | Out-Null
+        $stageGrid.Children.Add($card) | Out-Null
 
         $cfMeta = @{
             Index    = $i
             Item     = $item
-            Visual3D = $v2d
-            Border   = $visParts.Outer
+            Border   = $card
             Dim      = $visParts.Dim
-            Rot      = $rotAxis
             Scale    = $scaleT
             Trans    = $transT
             BasePose = $null
         }
-        $visParts.Outer.Tag = $cfMeta
+        $card.Tag = $cfMeta
         $script:cfItems.Add($cfMeta) | Out-Null
         $script:deckCards.Add($cfMeta) | Out-Null
 
-        $visParts.Outer.Add_MouseEnter({
+        $card.Add_MouseEnter({
             param($s, $e)
             Trigger-CoverCardHover $s.Tag $true
         })
-        $visParts.Outer.Add_MouseLeave({
+        $card.Add_MouseLeave({
             param($s, $e)
             Trigger-CoverCardHover $s.Tag $false
         })
-        $visParts.Outer.Add_MouseLeftButtonUp({
+        $card.Add_MouseLeftButtonUp({
             param($s, $e)
             $e.Handled = $true
             $m = $s.Tag
             Invoke-SingleItemAction $m.Item -visualBorder $s -restoreBorderHex $pal.DeckFrameHover
         })
-        $visParts.Outer.Add_PreviewMouseRightButtonUp({
+        $card.Add_PreviewMouseRightButtonUp({
             param($s, $e)
             $e.Handled = $true
             $m = $s.Tag
@@ -1241,18 +1189,14 @@ if ($totalCount -gt 1) {
         })
     }
 
-    $script:viewport3d = $vp
-    $stageWrap.Child = $vp
-
-    # Wheel scroll slides the Cover Flow smoothly
-    $stageWrap.Add_PreviewMouseWheel({
+    $stageGrid.Add_PreviewMouseWheel({
         param($s, $e)
         $e.Handled = $true
         $delta = if ($e.Delta -lt 0) { 1 } else { -1 }
         Set-CoverFlowIndex ($script:activeCfIndex + $delta)
     })
 
-    $heroHost.Children.Add($stageWrap) | Out-Null
+    $heroHost.Children.Add($stageGrid) | Out-Null
 
     # Navigation Row & Drawer Toggle Pill
     $carouselNavRow.Visibility = [System.Windows.Visibility]::Visible
