@@ -1097,16 +1097,42 @@ function Queue-BurstItem([hashtable]$item) {
     $script:batchTimer.Start()
 }
 
+function Read-SafeTextFileContent([string]$path) {
+    if (-not $path -or -not (Test-Path -LiteralPath $path)) { return $null }
+    try {
+        $fi = Get-Item -LiteralPath $path
+        if ($fi.Length -le 0) { return "" }
+        if ($fi.Length -gt 2097152) { return $null }
+        $bytes = [System.IO.File]::ReadAllBytes($path)
+        $hasBom16 = ($bytes.Length -ge 2 -and (($bytes[0] -eq 0xFF -and $bytes[1] -eq 0xFE) -or ($bytes[0] -eq 0xFE -and $bytes[1] -eq 0xFF)))
+        if (-not $hasBom16) {
+            for ($i = 0; $i -lt $bytes.Length; $i++) {
+                if ($bytes[$i] -eq 0) { return $null }
+            }
+        }
+        $sr = New-Object System.IO.StreamReader($path, [System.Text.Encoding]::UTF8, $true)
+        $txt = $sr.ReadToEnd()
+        $sr.Close()
+        if ($txt.Contains([char]0xFFFD)) {
+            $txt1255 = [System.Text.Encoding]::GetEncoding(1255).GetString($bytes)
+            if (-not $txt1255.Contains([char]0xFFFD)) { return $txt1255 }
+        }
+        return $txt
+    } catch {
+        return $null
+    }
+}
+
 function New-ItemThumbnail([string]$savePath, [string]$kind) {
     $thumbPath = ""
     if ($kind -eq "Photo" -or $kind -eq "Video" -or ([System.IO.Path]::GetExtension($savePath) -match "^\.pdf$")) {
         $thumbPath = [System.IO.Path]::Combine($env:TEMP, "aerodrop_thumb_" + [Guid]::NewGuid().ToString("N").Substring(0, 10) + ".png")
         $okShell = $false
-        try { $okShell = [ShellThumbExtractor]::TrySaveThumbnail($savePath, $thumbPath, 260, 196) } catch {}
+        try { $okShell = [ShellThumbExtractor]::TrySaveThumbnail($savePath, $thumbPath, 360, 420) } catch {}
         if (-not $okShell -and $kind -eq "Photo") {
             try {
                 $img = [System.Drawing.Image]::FromFile($savePath)
-                $thumb = $img.GetThumbnailImage(260, 196, $null, [IntPtr]::Zero)
+                $thumb = $img.GetThumbnailImage(360, 420, $null, [IntPtr]::Zero)
                 $thumb.Save($thumbPath, [System.Drawing.Imaging.ImageFormat]::Png)
                 $img.Dispose()
                 $thumb.Dispose()
@@ -1123,13 +1149,22 @@ function New-ItemThumbnail([string]$savePath, [string]$kind) {
     return $thumbPath
 }
 
-function Complete-FileArrival([string]$savePath, [string]$subtitle) {
+function Complete-FileArrival([string]$savePath, [string]$subtitle, [string]$mimeType = "") {
     $fileName = [System.IO.Path]::GetFileName($savePath)
     $ext = ([System.IO.Path]::GetExtension($savePath)).ToLowerInvariant()
+    $textContent = ""
     $kind = if ($ext -match "^\.(jpg|jpeg|png|bmp|gif|webp|heic|tif|tiff)$") {
         "Photo"
     } elseif ($ext -match "^\.(mp4|mov|m4v|mkv|webm|avi|wmv)$") {
         "Video"
+    } elseif (($ext -match "^\.(txt|text)$") -or ($mimeType -match "^text/plain" -and $ext -match "^(\.(txt|text))?$")) {
+        $extracted = Read-SafeTextFileContent $savePath
+        if ($null -ne $extracted -and $extracted.Length -gt 0) {
+            $textContent = $extracted
+            "Text"
+        } else {
+            "File"
+        }
     } else {
         "File"
     }
@@ -1143,7 +1178,7 @@ function Complete-FileArrival([string]$savePath, [string]$subtitle) {
         FilePath      = $savePath
         ThumbnailPath = $thumbPath
         LinkUrl       = ""
-        TextContent   = ""
+        TextContent   = $textContent
         Subtitle      = $subtitle
         SizeBytes     = $sizeBytes
     }
@@ -1201,7 +1236,7 @@ $onMessageCb = [System.Action[string]]{
         $dlTask = $script:engine.DownloadFileAsync([string]$data.attachment.url, $savePath)
         $dlTimer = New-Object System.Windows.Forms.Timer
         $dlTimer.Interval = 50
-        $dlTimer.Tag = @{ Task = $dlTask; SavePath = $savePath; Subtitle = $subtitle }
+        $dlTimer.Tag = @{ Task = $dlTask; SavePath = $savePath; Subtitle = $subtitle; MimeType = [string]$data.attachment.type }
         $dlTimer.Add_Tick({
             param($s, $e)
             $meta = $s.Tag
@@ -1210,7 +1245,7 @@ $onMessageCb = [System.Action[string]]{
             $s.Dispose()
             $script:activeDownloads = [Math]::Max(0, $script:activeDownloads - 1)
             if (-not $meta.Task.IsFaulted -and (Test-Path -LiteralPath $meta.SavePath)) {
-                Complete-FileArrival -savePath $meta.SavePath -subtitle $meta.Subtitle
+                Complete-FileArrival -savePath $meta.SavePath -subtitle $meta.Subtitle -mimeType $meta.MimeType
             }
         })
         $dlTimer.Start()
