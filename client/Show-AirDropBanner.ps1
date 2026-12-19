@@ -1,6 +1,7 @@
 ﻿# =========================================================================
 # AeroDrop / AirDrop Visual Desktop Notification Card (Show-AirDropBanner.ps1)
-# macOS Sequoia + Liquid Glass interactive 3D Cover Flow & Right-Click Copy
+# Frosted Halo Minimal — Apple Liquid Glass with live backdrop refraction,
+# 2.5D interactive cards, right-click copy, and pure text extraction
 # =========================================================================
 
 param(
@@ -193,7 +194,7 @@ $linkItems  = @($script:bannerItems | Where-Object { $_.Kind -eq "Link" })
 $diskFiles  = @($script:bannerItems | Where-Object { $_.FilePath -and (Test-Path -LiteralPath $_.FilePath) })
 
 # =========================================================================
-# 2. Language, Localization & Adaptive Theme Detection
+# 2. Language, Localization & Adaptive Frosted Halo Theme
 # =========================================================================
 if (-not $Language) {
     try {
@@ -225,109 +226,107 @@ if ($ThemeMode -eq "light") {
 
 if ($isLight) {
     $pal = @{
-        CardTop         = "#F7F8FAFD"
-        CardBot         = "#F7EDF1F8"
-        CardBorder      = "#2B000000"
-        RimTop          = "#AAFFFFFF"
-        ShadowOpacity   = "0.24"
-        TextPrimary     = "#111827"
-        TextMuted       = "#4B5563"
-        TextFaint       = "#6B7280"
-        CloseHover      = "#14000000"
-        CloseStroke     = "#4B5563"
-        SurfaceGlass    = "#E8FFFFFF"
-        SurfaceBorder   = "#26000000"
-        SurfaceItemBg   = "#F4FFFFFF"
-        StageBg         = "#E2E7F0"
+        TintTop         = "#AEFFFFFF"
+        TintBot         = "#B8EBF0F7"
+        FallbackTop     = "#EAF4F7FB"
+        FallbackBot     = "#ECE5ECF5"
+        RimTop          = "#E0FFFFFF"
+        RimMid          = "#50FFFFFF"
+        RimBot          = "#90FFFFFF"
+        ShadowOpacity   = "0.22"
+        TextPrimary     = "#0F172A"
+        TextMuted       = "#475569"
+        TextFaint       = "#64748B"
+        CloseBg         = "#20000000"
+        CloseHover      = "#38000000"
+        CloseStroke     = "#1E293B"
+        SurfaceGlass    = "#70FFFFFF"
+        SurfaceBorder   = "#55FFFFFF"
+        SurfaceItemBg   = "#88FFFFFF"
         DeckFrameBrush  = "#FFFFFFFF"
         DeckFrameHover  = "#007AFF"
-        PillBg          = "#12000000"
-        PillHover       = "#20000000"
-        PillBorder      = "#22000000"
-        PillText        = "#1F2937"
-        CopyBg          = "#E5F1FF"
-        CopyHover       = "#D0E5FF"
-        CopyBorder      = "#55007AFF"
-        CopyText        = "#0062CC"
-        OpenBg          = "#007AFF"
-        OpenHover       = "#0066D6"
-        OpenText        = "#FFFFFF"
-        SaveBg          = "#E5E7EB"
-        SaveHover       = "#D1D5DB"
-        SaveBorder      = "#20000000"
-        SaveText        = "#1F2937"
+        PillBg          = "#62FFFFFF"
+        PillHover       = "#88FFFFFF"
+        PillBorder      = "#75FFFFFF"
+        PillText        = "#0F172A"
+        CopyBg          = "#78FFFFFF"
+        CopyHover       = "#A8FFFFFF"
+        CopyBorder      = "#88FFFFFF"
+        CopyText        = "#0F172A"
+        OrbActionBg     = "#0F172A"
+        OrbActionHover  = "#1E293B"
+        OrbActionFg     = "#FFFFFF"
         SuccessBg       = "#16A34A"
         SuccessBorder   = "#15803D"
         SuccessText     = "#FFFFFF"
-        TrackBg         = "#1A000000"
-        TrackFillStart  = "#007AFF"
-        TrackFillEnd    = "#38BDF8"
-        VideoBadgeBg    = "#B3000000"
+        TrackBg         = "#28000000"
+        TrackFill       = "#0F172A"
+        VideoBadgeBg    = "#AA000000"
         TextCardBgTop   = "#FFFFFF"
         TextCardBgBot   = "#F1F5F9"
+        AccentBlue      = "#007AFF"
     }
 } else {
     $pal = @{
-        CardTop         = "#F622252B"
-        CardBot         = "#F815171C"
-        CardBorder      = "#38FFFFFF"
-        RimTop          = "#28FFFFFF"
-        ShadowOpacity   = "0.54"
-        TextPrimary     = "#F9FAFB"
-        TextMuted       = "#A7ADB8"
-        TextFaint       = "#7D8490"
-        CloseHover      = "#22FFFFFF"
-        CloseStroke     = "#B4BAC5"
-        SurfaceGlass    = "#1AFFFFFF"
-        SurfaceBorder   = "#2AFFFFFF"
-        SurfaceItemBg   = "#14FFFFFF"
-        StageBg         = "#0D0E12"
-        DeckFrameBrush  = "#90FFFFFF"
-        DeckFrameHover  = "#0A84FF"
+        TintTop         = "#8A1D212B"
+        TintBot         = "#9C0E1117"
+        FallbackTop     = "#EB222630"
+        FallbackBot     = "#F0111319"
+        RimTop          = "#B8FFFFFF"
+        RimMid          = "#28FFFFFF"
+        RimBot          = "#55FFFFFF"
+        ShadowOpacity   = "0.56"
+        TextPrimary     = "#F8FAFC"
+        TextMuted       = "#CBD5E1"
+        TextFaint       = "#94A3B8"
+        CloseBg         = "#1CFFFFFF"
+        CloseHover      = "#34FFFFFF"
+        CloseStroke     = "#E2E8F0"
+        SurfaceGlass    = "#22FFFFFF"
+        SurfaceBorder   = "#34FFFFFF"
+        SurfaceItemBg   = "#20FFFFFF"
+        DeckFrameBrush  = "#D8FFFFFF"
+        DeckFrameHover  = "#FFFFFF"
         PillBg          = "#20FFFFFF"
-        PillHover       = "#30FFFFFF"
-        PillBorder      = "#2EFFFFFF"
-        PillText        = "#E5E7EB"
-        CopyBg          = "#260A84FF"
-        CopyHover       = "#400A84FF"
-        CopyBorder      = "#700A84FF"
-        CopyText        = "#60B2FF"
-        OpenBg          = "#0A84FF"
-        OpenHover       = "#2895FF"
-        OpenText        = "#FFFFFF"
-        SaveBg          = "#2E323A"
-        SaveHover       = "#3E434D"
-        SaveBorder      = "#32FFFFFF"
-        SaveText        = "#F3F4F6"
-        SuccessBg       = "#24B84A"
-        SuccessBorder   = "#30D158"
+        PillHover       = "#34FFFFFF"
+        PillBorder      = "#36FFFFFF"
+        PillText        = "#F8FAFC"
+        CopyBg          = "#24FFFFFF"
+        CopyHover       = "#38FFFFFF"
+        CopyBorder      = "#42FFFFFF"
+        CopyText        = "#FFFFFF"
+        OrbActionBg     = "#FFFFFF"
+        OrbActionHover  = "#E2E8F0"
+        OrbActionFg     = "#0F172A"
+        SuccessBg       = "#22C55E"
+        SuccessBorder   = "#4ADE80"
         SuccessText     = "#FFFFFF"
-        TrackBg         = "#26FFFFFF"
-        TrackFillStart  = "#0A84FF"
-        TrackFillEnd    = "#5CE1FF"
+        TrackBg         = "#30FFFFFF"
+        TrackFill       = "#FFFFFF"
         VideoBadgeBg    = "#99000000"
-        TextCardBgTop   = "#282C36"
-        TextCardBgBot   = "#1B1E26"
+        TextCardBgTop   = "#262B35"
+        TextCardBgBot   = "#161920"
+        AccentBlue      = "#38BDF8"
     }
 }
 
 $T = if ($isHe) {
     @{
-        JustNow      = "הרגע"
-        StatusDone   = "התקבל • קליק ימני על כל פריט להעתקה"
+        MetaHeader   = "AIRDROP • הרגע"
+        StatusDone   = "התקבל • קליק ימני להעתקה"
         CopiedNote   = "הועתק ללוח ✓"
-        TextCopied   = "הטקסט עצמו הועתק ללוח ✓"
+        TextCopied   = "הטקסט עצמו הועתק ✓"
         HoverItem    = "שמאלי: פתח • ימני: העתק — {0}"
-        HoverText    = "שמאלי או ימני: העתק את הטקסט — {0}"
+        HoverText    = "שמאלי או ימני: העתק טקסט — {0}"
         HoverLink    = "שמאלי: פתח קישור • ימני: העתק — {0}"
         RightClickHint = "קליק ימני להעתקה ללוח"
-        Open         = "פתח"
-        OpenAll      = "פתח הכל"
-        OpenLink     = "פתח קישור"
+        OpenTip      = "פתח"
+        OpenAllTip   = "פתח הכל"
+        OpenLinkTip  = "פתח קישור"
         Copy         = "העתק"
         CopyText     = "העתק טקסט"
         Copied       = "הועתק ✓"
-        SaveAs       = "שמור בשם..."
+        SaveAs       = "שמור בשם"
         Saved        = "נשמר ✓"
         HeaderPhoto  = "תמונה חדשה"
         HeaderVideo  = "סרטון חדש"
@@ -335,7 +334,7 @@ $T = if ($isHe) {
         HeaderText   = "הודעת טקסט"
         HeaderLink   = "קישור חדש"
         HeaderColl   = "אוסף חדש • {0} פריטים"
-        ExpandTip    = "לחץ להצגת כל הפריטים"
+        ExpandTip    = "הצג כל הפריטים"
         RowOpen      = "פתח"
         RowCopy      = "העתק"
         ChooseFolder = "בחר תיקייה לשמירת כל הקבצים"
@@ -345,21 +344,21 @@ $T = if ($isHe) {
     }
 } else {
     @{
-        JustNow      = "Just now"
-        StatusDone   = "Received · Right-click any item to copy"
+        MetaHeader   = "AIRDROP · JUST NOW"
+        StatusDone   = "Received · Right-click to copy"
         CopiedNote   = "Copied to clipboard ✓"
         TextCopied   = "Text content copied ✓"
-        HoverItem    = "Left-click: Open · Right-click: Copy — {0}"
+        HoverItem    = "Click: Open · Right-click: Copy — {0}"
         HoverText    = "Click or Right-click: Copy text — {0}"
-        HoverLink    = "Left-click: Open URL · Right-click: Copy — {0}"
+        HoverLink    = "Click: Open URL · Right-click: Copy — {0}"
         RightClickHint = "Right-click to copy"
-        Open         = "Open"
-        OpenAll      = "Open All"
-        OpenLink     = "Open Link"
+        OpenTip      = "Open"
+        OpenAllTip   = "Open All"
+        OpenLinkTip  = "Open Link"
         Copy         = "Copy"
         CopyText     = "Copy Text"
         Copied       = "Copied ✓"
-        SaveAs       = "Save As..."
+        SaveAs       = "Save As"
         Saved        = "Saved ✓"
         HeaderPhoto  = "New Photo"
         HeaderVideo  = "New Video"
@@ -367,7 +366,7 @@ $T = if ($isHe) {
         HeaderText   = "Text Message"
         HeaderLink   = "Shared Link"
         HeaderColl   = "New Collection · {0} items"
-        ExpandTip    = "Click to view all items"
+        ExpandTip    = "View all items"
         RowOpen      = "Open"
         RowCopy      = "Copy"
         ChooseFolder = "Choose folder to save all received files"
@@ -402,7 +401,7 @@ function Format-Breakdown {
         if ($linkItems.Count -eq 1)       { $parts.Add("1 link") | Out-Null }
         elseif ($linkItems.Count -gt 1)  { $parts.Add("$($linkItems.Count) links") | Out-Null }
     }
-    return ($parts -join ", ")
+    return ($parts -join " · ")
 }
 
 function Format-ByteSize([long]$b) {
@@ -438,7 +437,7 @@ if ($totalCount -gt 1) {
 }
 
 # =========================================================================
-# 3. Helpers (Brushes, Animations, Safe Image Loader, Smart Clipboard)
+# 3. Helpers (Brushes, Animations, Live Desktop Refraction, Clipboard)
 # =========================================================================
 function New-Brush([string]$hex) {
     $conv = New-Object System.Windows.Media.BrushConverter
@@ -459,6 +458,32 @@ function Load-SafeBitmapImage([string]$path, [int]$decodeWidth = 360) {
         $bmp.Freeze()
         $ms.Dispose()
         return $bmp
+    } catch {
+        return $null
+    }
+}
+
+function Capture-DesktopRegionBitmapSource([int]$x, [int]$y, [int]$w, [int]$h) {
+    try {
+        if ($w -le 0 -or $h -le 0) { return $null }
+        $bmp = New-Object System.Drawing.Bitmap($w, $h)
+        $g = [System.Drawing.Graphics]::FromImage($bmp)
+        $g.CopyFromScreen($x, $y, 0, 0, [System.Drawing.Size]::new($w, $h), [System.Drawing.CopyPixelOperation]::SourceCopy)
+        $g.Dispose()
+
+        $ms = New-Object System.IO.MemoryStream
+        $bmp.Save($ms, [System.Drawing.Imaging.ImageFormat]::Png)
+        $bmp.Dispose()
+        $ms.Position = 0
+
+        $bi = New-Object System.Windows.Media.Imaging.BitmapImage
+        $bi.BeginInit()
+        $bi.CacheOption = [System.Windows.Media.Imaging.BitmapCacheOption]::OnLoad
+        $bi.StreamSource = $ms
+        $bi.EndInit()
+        $bi.Freeze()
+        $ms.Dispose()
+        return $bi
     } catch {
         return $null
     }
@@ -488,7 +513,6 @@ function Set-ClipboardSmart([hashtable[]]$itemsToCopy) {
 
     if ($itemsToCopy.Count -eq 1) {
         $it = $itemsToCopy[0]
-        # Text (including .txt text files!) MUST copy actual text content, never the file handle
         if ($it.Kind -eq "Text") {
             $txtToCopy = Resolve-ItemTextString $it
             if ($null -ne $txtToCopy -and $txtToCopy.Length -gt 0) {
@@ -528,7 +552,6 @@ function Set-ClipboardSmart([hashtable[]]$itemsToCopy) {
         return $false
     }
 
-    # Multi-item collection: exclude Text / .txt items from file drop; copy non-text files OR all texts if text/link-only
     $nonTextFileItems = @($itemsToCopy | Where-Object { $_.Kind -ne "Text" -and $_.FilePath -and (Test-Path -LiteralPath $_.FilePath) })
     if ($nonTextFileItems.Count -eq 1) {
         return (Set-ClipboardSmart @($nonTextFileItems[0]))
@@ -555,7 +578,7 @@ function Set-ClipboardSmart([hashtable[]]$itemsToCopy) {
 function Flash-StatusSuccess([string]$msg) {
     if ($script:StatusLabel) {
         $script:StatusLabel.Text = $msg
-        $script:StatusLabel.Foreground = New-Brush $pal.SuccessBg
+        $script:StatusLabel.Foreground = New-Brush $pal.SuccessBorder
     }
     if ($script:statusResetTimer) { $script:statusResetTimer.Stop() }
     $script:statusResetTimer = New-Object System.Windows.Threading.DispatcherTimer
@@ -643,11 +666,19 @@ function Invoke-SingleItemAction([hashtable]$item, [switch]$ForceCopy, $visualBo
 }
 
 # =========================================================================
-# 4. Crisp XAML Card Shell (Sibling Shadow Backing -> Zero Blurry Text)
+# 4. Frosted Halo Minimal XAML Shell (Live Refractive Backdrop + Specular Rim)
 # =========================================================================
-$winWidth = if ($totalCount -gt 1) { 472 } else { 428 }
+$winWidth = if ($totalCount -gt 1) { 446 } else { 412 }
+$cardW    = $winWidth - 40
+$stageW   = $cardW - 36
 $centerX  = $winWidth / 2.0
-$trackW   = $winWidth - 76
+
+$workArea = [System.Windows.SystemParameters]::WorkArea
+$winLeft  = [int]($workArea.Right - ($winWidth + 10))
+$winTop   = [int]($workArea.Top + 14)
+
+# Capture live desktop region behind the notification BEFORE showing window for real color refraction
+$desktopSnap = Capture-DesktopRegionBitmapSource ($winLeft + 20) ($winTop + 16) $cardW 420
 
 $xaml = @"
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
@@ -664,42 +695,85 @@ $xaml = @"
     <Grid Name="RootGrid" Margin="20,16,20,24" FlowDirection="$flowDir">
         <Grid.RenderTransform>
             <TransformGroup>
-                <ScaleTransform x:Name="CardScale" ScaleX="0.96" ScaleY="0.96" CenterX="$centerX" CenterY="125"/>
-                <TranslateTransform x:Name="CardSlide" X="24" Y="-6"/>
+                <ScaleTransform x:Name="CardScale" ScaleX="0.96" ScaleY="0.96" CenterX="$centerX" CenterY="140"/>
+                <TranslateTransform x:Name="CardSlide" X="20" Y="-6"/>
             </TransformGroup>
         </Grid.RenderTransform>
 
-        <!-- Sibling Shadow Backing -->
-        <Border Name="ShadowBacking" CornerRadius="22" Background="#01000000">
+        <!-- Soft Outer Shadow Backing -->
+        <Border Name="ShadowBacking" CornerRadius="34" Background="#01000000">
             <Border.Effect>
-                <DropShadowEffect BlurRadius="28" ShadowDepth="8" Direction="270" Opacity="$($pal.ShadowOpacity)" Color="#000000"/>
+                <DropShadowEffect BlurRadius="32" ShadowDepth="10" Direction="270" Opacity="$($pal.ShadowOpacity)" Color="#000000"/>
             </Border.Effect>
         </Border>
 
-        <!-- Main Liquid Glass Notification Card -->
-        <Border Name="CardBorder" CornerRadius="22" BorderThickness="1" BorderBrush="$($pal.CardBorder)" ClipToBounds="True">
-            <Border.Background>
-                <LinearGradientBrush StartPoint="0,0" EndPoint="0.1,1">
-                    <GradientStop Color="$($pal.CardTop)" Offset="0"/>
-                    <GradientStop Color="$($pal.CardBot)" Offset="1"/>
-                </LinearGradientBrush>
-            </Border.Background>
-
+        <!-- Main Super-Rounded Frosted Halo Lens -->
+        <Border Name="CardBorder" CornerRadius="34" ClipToBounds="True">
             <Grid>
-                <Border VerticalAlignment="Top" Height="1" Background="$($pal.RimTop)" Margin="18,0,18,0"/>
+                <!-- Rounded Clip Mask for Refractive Backdrop & Blur -->
+                <Border Name="GlassClipMask" CornerRadius="34" Background="Black"/>
 
-                <StackPanel Margin="18,15,18,15">
-                    <!-- Row 1: Header -->
+                <!-- Layer 1: Live Refracted Backdrop (blurred & zoomed 1.05x for edge lens refraction) -->
+                <Grid IsHitTestVisible="False">
+                    <Grid.OpacityMask>
+                        <VisualBrush Visual="{Binding ElementName=GlassClipMask}"/>
+                    </Grid.OpacityMask>
+
+                    <!-- Fallback gradient if screen capture unavailable -->
+                    <Border>
+                        <Border.Background>
+                            <LinearGradientBrush StartPoint="0,0" EndPoint="0.1,1">
+                                <GradientStop Color="$($pal.FallbackTop)" Offset="0"/>
+                                <GradientStop Color="$($pal.FallbackBot)" Offset="1"/>
+                            </LinearGradientBrush>
+                        </Border.Background>
+                    </Border>
+
+                    <!-- Live Desktop Snapshot with Optical Lens Scale + Heavy Frost Blur -->
+                    <Image Name="BackdropImage" Stretch="UniformToFill" RenderTransformOrigin="0.5,0.5" Opacity="0.95">
+                        <Image.RenderTransform>
+                            <ScaleTransform ScaleX="1.06" ScaleY="1.06"/>
+                        </Image.RenderTransform>
+                        <Image.Effect>
+                            <BlurEffect Radius="44" KernelType="Gaussian"/>
+                        </Image.Effect>
+                    </Image>
+
+                    <!-- Frosted Translucent Glass Tint -->
+                    <Border>
+                        <Border.Background>
+                            <LinearGradientBrush StartPoint="0,0" EndPoint="0.15,1">
+                                <GradientStop Color="$($pal.TintTop)" Offset="0"/>
+                                <GradientStop Color="$($pal.TintBot)" Offset="1"/>
+                            </LinearGradientBrush>
+                        </Border.Background>
+                    </Border>
+                </Grid>
+
+                <!-- Specular Glass Rim Stroke (Bright Refraction Edge) -->
+                <Border CornerRadius="34" BorderThickness="1.4" IsHitTestVisible="False">
+                    <Border.BorderBrush>
+                        <LinearGradientBrush StartPoint="0,0" EndPoint="0.3,1">
+                            <GradientStop Color="$($pal.RimTop)" Offset="0"/>
+                            <GradientStop Color="$($pal.RimMid)" Offset="0.42"/>
+                            <GradientStop Color="$($pal.RimBot)" Offset="1"/>
+                        </LinearGradientBrush>
+                    </Border.BorderBrush>
+                </Border>
+
+                <!-- Layer 2: Crisp Foreground Content -->
+                <StackPanel Margin="18,16,18,16">
+                    <!-- Top Meta Row: Official Squircle Icon + Spaced Header + Round Close -->
                     <DockPanel LastChildFill="True">
-                        <Border DockPanel.Dock="Left" Width="42" Height="42" CornerRadius="9.2"
-                                VerticalAlignment="Center" Margin="0,0,12,0" ClipToBounds="True">
+                        <Border DockPanel.Dock="Left" Width="30" Height="30" CornerRadius="7.5"
+                                VerticalAlignment="Center" Margin="0,0,9,0" ClipToBounds="True">
                             <Border.Background>
                                 <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
                                     <GradientStop Color="#0A84FF" Offset="0"/>
                                     <GradientStop Color="#0055D4" Offset="1"/>
                                 </LinearGradientBrush>
                             </Border.Background>
-                            <Viewbox Width="42" Height="42" Stretch="Uniform">
+                            <Viewbox Width="30" Height="30" Stretch="Uniform">
                                 <Canvas Width="512" Height="512">
                                     <Ellipse Canvas.Left="232" Canvas.Top="292" Width="48" Height="48" Fill="#FFFFFF"/>
                                     <Path Stroke="#FFFFFF" StrokeThickness="26" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
@@ -713,35 +787,54 @@ $xaml = @"
                         </Border>
 
                         <Border Name="CloseBtn" DockPanel.Dock="Right" Width="26" Height="26" CornerRadius="13"
-                                VerticalAlignment="Top" Background="Transparent" Cursor="Hand" Margin="8,0,0,0">
-                            <Path Width="10" Height="10" Stretch="Uniform"
+                                VerticalAlignment="Center" Background="$($pal.CloseBg)" Cursor="Hand" Margin="8,0,0,0">
+                            <Path Width="9" Height="9" Stretch="Uniform"
                                   Stroke="$($pal.CloseStroke)" StrokeThickness="1.8"
                                   StrokeStartLineCap="Round" StrokeEndLineCap="Round"
                                   Data="M 1,1 L 9,9 M 9,1 L 1,9"/>
                         </Border>
 
-                        <StackPanel VerticalAlignment="Center">
-                            <StackPanel Orientation="Horizontal">
-                                <TextBlock Name="AppTitleText" FontFamily="Segoe UI" FontSize="12" FontWeight="SemiBold"
-                                           Foreground="$($pal.TextPrimary)" Opacity="0.92"/>
-                                <TextBlock Name="TimeSepText" Text="  •  " FontFamily="Segoe UI" FontSize="11.5"
-                                           Foreground="$($pal.TextMuted)" Opacity="0.75"/>
-                                <TextBlock Name="JustNowText" FontFamily="Segoe UI" FontSize="11.5" FontWeight="Medium"
-                                           Foreground="$($pal.TextMuted)"/>
-                            </StackPanel>
-                            <TextBlock Name="HeadlineText" FontFamily="Segoe UI" FontSize="14.5" FontWeight="Bold"
-                                       Foreground="$($pal.TextPrimary)" Margin="0,1,0,0" TextTrimming="CharacterEllipsis"/>
-                            <TextBlock Name="SublineText" FontFamily="Segoe UI" FontSize="11.5"
-                                       Foreground="$($pal.TextMuted)" Margin="0,1,0,0" TextTrimming="CharacterEllipsis"/>
-                        </StackPanel>
+                        <TextBlock Name="MetaText" FontFamily="Segoe UI" FontSize="11" FontWeight="SemiBold"
+                                   Foreground="$($pal.TextMuted)" VerticalAlignment="Center" Opacity="0.88"/>
                     </DockPanel>
 
-                    <!-- Row 2: Hero Stage (3D Cover Flow OR Single Showcase) -->
-                    <StackPanel Name="HeroHost" Margin="0,11,0,0"/>
+                    <!-- Reference Step-Halo Gauge Line -->
+                    <Grid Margin="14,12,14,10" Height="16" FlowDirection="LeftToRight">
+                        <Border Height="2" VerticalAlignment="Center" Background="$($pal.TrackBg)" CornerRadius="1"/>
+                        <Border Name="StepProgressLine" Height="2" VerticalAlignment="Center" HorizontalAlignment="Left"
+                                Width="180" Background="$($pal.TrackFill)" CornerRadius="1"/>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <Ellipse Name="DotStart" Grid.Column="0" Width="7" Height="7" Fill="$($pal.TrackFill)" VerticalAlignment="Center"/>
+                            <Grid Grid.Column="2" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                <Ellipse Width="16" Height="16" Fill="#28FFFFFF"/>
+                                <Ellipse Name="DotMid" Width="8.5" Height="8.5" Fill="$($pal.TrackFill)"/>
+                            </Grid>
+                            <Ellipse Name="DotEnd" Grid.Column="4" Width="7" Height="7" Fill="$($pal.TrackBg)" VerticalAlignment="Center"/>
+                        </Grid>
+                    </Grid>
 
-                    <!-- Cover Flow Controls Row + Expand Pill (Multi-Item Only) -->
-                    <DockPanel Name="CarouselNavRow" Visibility="Collapsed" Margin="0,7,0,0" LastChildFill="True">
-                        <Border Name="BreakdownPill" DockPanel.Dock="Right" Padding="10,3.5" CornerRadius="10"
+                    <!-- Centered Editorial Headline & Subline (Matches Reference Rhythm) -->
+                    <StackPanel HorizontalAlignment="Center" Margin="0,0,0,11">
+                        <TextBlock Name="HeadlineText" FontFamily="Segoe UI" FontSize="16.5" FontWeight="SemiBold"
+                                   Foreground="$($pal.TextPrimary)" TextAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="$stageW"/>
+                        <TextBlock Name="SublineText" FontFamily="Segoe UI" FontSize="11.5"
+                                   Foreground="$($pal.TextMuted)" TextAlignment="Center" Margin="0,2,0,0"
+                                   TextTrimming="CharacterEllipsis" MaxWidth="$stageW"/>
+                    </StackPanel>
+
+                    <!-- Hero Content Stage (2.5D Cards OR Single Showcase) -->
+                    <StackPanel Name="HeroHost"/>
+
+                    <!-- Multi-Item Carousel Nav + Drawer Toggle -->
+                    <DockPanel Name="CarouselNavRow" Visibility="Collapsed" Margin="0,8,0,0" LastChildFill="True">
+                        <Border Name="BreakdownPill" DockPanel.Dock="Right" Padding="10,4" CornerRadius="11"
                                 Background="$($pal.PillBg)" BorderBrush="$($pal.PillBorder)" BorderThickness="1"
                                 Cursor="Hand" Margin="8,0,0,0" VerticalAlignment="Center">
                             <StackPanel Orientation="Horizontal">
@@ -764,42 +857,38 @@ $xaml = @"
                                            HorizontalAlignment="Center" VerticalAlignment="Center" Margin="1,-2,0,0"/>
                             </Border>
                             <TextBlock Name="ActiveItemLabel" FontFamily="Segoe UI" FontSize="11.5" FontWeight="SemiBold"
-                                       Foreground="$($pal.TextPrimary)" VerticalAlignment="Center" MaxWidth="195"
+                                       Foreground="$($pal.TextPrimary)" VerticalAlignment="Center" MaxWidth="165"
                                        TextTrimming="CharacterEllipsis"/>
                         </StackPanel>
                     </DockPanel>
 
                     <!-- Collapsible Scrollable Item Picker Drawer -->
                     <Border Name="DrawerHost" Visibility="Collapsed" Margin="0,8,0,0" Padding="6"
-                            CornerRadius="12" Background="$($pal.SurfaceGlass)"
+                            CornerRadius="16" Background="$($pal.SurfaceGlass)"
                             BorderBrush="$($pal.SurfaceBorder)" BorderThickness="1">
-                        <ScrollViewer MaxHeight="142" VerticalScrollBarVisibility="Auto">
+                        <ScrollViewer MaxHeight="136" VerticalScrollBarVisibility="Auto">
                             <StackPanel Name="DrawerList"/>
                         </ScrollViewer>
                     </Border>
 
-                    <!-- Row 3: Status Row + Fluid Gradient Progress Bar -->
-                    <DockPanel Margin="0,10,0,0" LastChildFill="False">
+                    <!-- Thin Subtle Auto-Close Progress Line + Status -->
+                    <DockPanel Margin="4,10,4,0" LastChildFill="False">
                         <TextBlock Name="StatusLabel" DockPanel.Dock="Left" FontFamily="Segoe UI" FontSize="11"
-                                   FontWeight="Medium" Foreground="$($pal.TextMuted)" MaxWidth="330" TextTrimming="CharacterEllipsis"/>
-                        <TextBlock Name="PercentLabel" DockPanel.Dock="Right" Text="100%" FontFamily="Segoe UI"
-                                   FontSize="11" FontWeight="SemiBold" Foreground="$($pal.TextMuted)"/>
+                                   FontWeight="Medium" Foreground="$($pal.TextMuted)" MaxWidth="290" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock Name="TimerSecondsLabel" DockPanel.Dock="Right" Text="15s" FontFamily="Segoe UI"
+                                   FontSize="10.5" FontWeight="SemiBold" Foreground="$($pal.TextFaint)"/>
                     </DockPanel>
-
-                    <Border Name="ProgressTrack" Height="5" CornerRadius="2.5" Margin="0,5,0,12"
+                    <Border Name="ProgressTrack" Height="2.5" CornerRadius="1.25" Margin="4,4,4,12"
                             Background="$($pal.TrackBg)" ClipToBounds="True" FlowDirection="LeftToRight">
-                        <Border Name="ProgressFill" Height="5" CornerRadius="2.5" HorizontalAlignment="Left" Width="$trackW">
-                            <Border.Background>
-                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
-                                    <GradientStop Color="$($pal.TrackFillStart)" Offset="0"/>
-                                    <GradientStop Color="$($pal.TrackFillEnd)" Offset="1"/>
-                                </LinearGradientBrush>
-                            </Border.Background>
-                        </Border>
+                        <Border Name="ProgressFill" Height="2.5" CornerRadius="1.25" HorizontalAlignment="Left"
+                                Width="$($stageW - 8)" Background="$($pal.TrackFill)" Opacity="0.85"/>
                     </Border>
 
-                    <!-- Row 4: Pill Action Buttons -->
-                    <StackPanel Name="ActionRow" Orientation="Horizontal" HorizontalAlignment="Right"/>
+                    <!-- Bottom Row: Frosted Pill Buttons (Copy | Save As) + High-Contrast Round Open Orb -->
+                    <DockPanel Name="BottomDock" LastChildFill="False">
+                        <StackPanel Name="ActionRow" DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center"/>
+                        <Border Name="OpenOrbWrap" DockPanel.Dock="Right" VerticalAlignment="Center"/>
+                    </DockPanel>
                 </StackPanel>
             </Grid>
         </Border>
@@ -813,9 +902,10 @@ $window = [System.Windows.Markup.XamlReader]::Load($reader)
 $rootGrid        = $window.FindName("RootGrid")
 $cardScale       = $window.FindName("CardScale")
 $cardSlide       = $window.FindName("CardSlide")
+$backdropImage   = $window.FindName("BackdropImage")
 $closeBtn        = $window.FindName("CloseBtn")
-$appTitleText    = $window.FindName("AppTitleText")
-$justNowText     = $window.FindName("JustNowText")
+$metaText        = $window.FindName("MetaText")
+$stepLine        = $window.FindName("StepProgressLine")
 $headlineTextEl  = $window.FindName("HeadlineText")
 $sublineTextEl   = $window.FindName("SublineText")
 $heroHost        = $window.FindName("HeroHost")
@@ -829,19 +919,23 @@ $breakdownLabel  = $window.FindName("BreakdownLabel")
 $drawerHost      = $window.FindName("DrawerHost")
 $drawerList      = $window.FindName("DrawerList")
 $script:StatusLabel = $window.FindName("StatusLabel")
+$timerSecLabel   = $window.FindName("TimerSecondsLabel")
 $progressTrack   = $window.FindName("ProgressTrack")
 $progressFill    = $window.FindName("ProgressFill")
 $actionRow       = $window.FindName("ActionRow")
+$openOrbWrap     = $window.FindName("OpenOrbWrap")
 
-$appTitleText.Text   = $Title
-$justNowText.Text    = $T.JustNow
-$headlineTextEl.Text = $headlineText
-$sublineTextEl.Text  = if ($summaryText) { $summaryText } else { $Subtitle }
+if ($desktopSnap -and $backdropImage) {
+    $backdropImage.Source = $desktopSnap
+}
+
+$metaText.Text           = $T.MetaHeader
+$headlineTextEl.Text     = $headlineText
+$sublineTextEl.Text      = if ($summaryText) { $summaryText } else { $Subtitle }
 $script:StatusLabel.Text = $T.StatusDone
 
-$workArea = [System.Windows.SystemParameters]::WorkArea
-$window.Left = $workArea.Right - ($winWidth + 6)
-$window.Top  = $workArea.Top + 14
+$window.Left = $winLeft
+$window.Top  = $winTop
 
 # =========================================================================
 # 5. Banner Close / Timer Lifecycle
@@ -859,7 +953,7 @@ function Invoke-CloseBanner {
     try { if ($script:countdownTimer) { $script:countdownTimer.Stop() } } catch {}
 
     Invoke-EaseAnim $rootGrid ([System.Windows.UIElement]::OpacityProperty) 0.0 190
-    Invoke-EaseAnim $cardSlide ([System.Windows.Media.TranslateTransform]::XProperty) 22.0 190
+    Invoke-EaseAnim $cardSlide ([System.Windows.Media.TranslateTransform]::XProperty) 20.0 190
     Invoke-EaseAnim $cardSlide ([System.Windows.Media.TranslateTransform]::YProperty) -8.0 190
 
     $closeT = New-Object System.Windows.Threading.DispatcherTimer
@@ -903,7 +997,7 @@ function Add-PlayBadge($grid, [int]$sz = 28) {
     $circle.Width = $sz; $circle.Height = $sz
     $circle.CornerRadius = [System.Windows.CornerRadius]::new($sz / 2.0)
     $circle.Background = New-Brush $pal.VideoBadgeBg
-    $circle.BorderBrush = New-Brush "#90FFFFFF"
+    $circle.BorderBrush = New-Brush "#A0FFFFFF"
     $circle.BorderThickness = [System.Windows.Thickness]::new(1.2)
     $circle.HorizontalAlignment = [System.Windows.HorizontalAlignment]::Center
     $circle.VerticalAlignment = [System.Windows.VerticalAlignment]::Center
@@ -920,9 +1014,9 @@ function Add-PlayBadge($grid, [int]$sz = 28) {
 
 function Build-CoverFlowVisual([hashtable]$item) {
     $outer = New-Object System.Windows.Controls.Border
-    $outer.Width = 112
-    $outer.Height = 142
-    $outer.CornerRadius = [System.Windows.CornerRadius]::new(12)
+    $outer.Width = 104
+    $outer.Height = 132
+    $outer.CornerRadius = [System.Windows.CornerRadius]::new(14)
     $outer.BorderThickness = [System.Windows.Thickness]::new(1.5)
     $outer.BorderBrush = New-Brush $pal.DeckFrameBrush
     $outer.Background = New-Brush $(if ($isLight) { "#FFFFFF" } else { "#1F232B" })
@@ -938,10 +1032,10 @@ function Build-CoverFlowVisual([hashtable]$item) {
         $ib = New-Object System.Windows.Media.ImageBrush($imgSrc)
         $ib.Stretch = [System.Windows.Media.Stretch]::UniformToFill
         $imgPanel = New-Object System.Windows.Controls.Border
-        $imgPanel.CornerRadius = [System.Windows.CornerRadius]::new(10.5)
+        $imgPanel.CornerRadius = [System.Windows.CornerRadius]::new(12.5)
         $imgPanel.Background = $ib
         $g.Children.Add($imgPanel) | Out-Null
-        if ($item.Kind -eq "Video") { Add-PlayBadge $g 28 }
+        if ($item.Kind -eq "Video") { Add-PlayBadge $g 26 }
     } elseif ($item.Kind -eq "Text" -or $item.Kind -eq "Link") {
         $lg = New-Object System.Windows.Media.LinearGradientBrush
         $lg.StartPoint = [System.Windows.Point]::new(0, 0)
@@ -959,29 +1053,25 @@ function Build-CoverFlowVisual([hashtable]$item) {
         $hdr.Padding = [System.Windows.Thickness]::new(6, 2, 6, 2)
         $hdr.Background = New-Brush $pal.CopyBg
         $hdr.HorizontalAlignment = [System.Windows.HorizontalAlignment]::Center
-        $hdr.Margin = [System.Windows.Thickness]::new(0, 0, 0, 7)
+        $hdr.Margin = [System.Windows.Thickness]::new(0, 0, 0, 6)
         $hdrTxt = New-Object System.Windows.Controls.TextBlock
         $hdrTxt.Text = if ($item.Kind -eq "Link") { "🔗 $($T.ExtLink)" } else { "📝 $($T.ExtText)" }
         $hdrTxt.FontFamily = New-Object System.Windows.Media.FontFamily("Segoe UI")
-        $hdrTxt.FontSize = 9.5
-        $hdrTxt.FontWeight = [System.Windows.FontWeights]::Bold
-        $hdrTxt.Foreground = New-Brush $pal.CopyText
+        $hdrTxt.FontSize = 9.5; $hdrTxt.FontWeight = [System.Windows.FontWeights]::Bold
+        $hdrTxt.Foreground = New-Brush $pal.AccentBlue
         $hdr.Child = $hdrTxt
         $sp.Children.Add($hdr) | Out-Null
 
         $previewTxt = if ($item.Kind -eq "Link") { $item.LinkUrl } else { ($item.TextContent -replace "\r?\n", " ").Trim() }
-        if ($previewTxt.Length -gt 75) { $previewTxt = $previewTxt.Substring(0, 72) + "..." }
+        if ($previewTxt.Length -gt 70) { $previewTxt = $previewTxt.Substring(0, 67) + "..." }
         $body = New-Object System.Windows.Controls.TextBlock
-        $body.Text = $previewTxt
-        $body.FontFamily = New-Object System.Windows.Media.FontFamily("Segoe UI")
-        $body.FontSize = 10.5
-        $body.FontWeight = [System.Windows.FontWeights]::Medium
-        $body.Foreground = New-Brush $(if ($item.Kind -eq "Link") { $pal.CopyText } else { $pal.TextPrimary })
+        $body.Text = $previewTxt; $body.FontFamily = New-Object System.Windows.Media.FontFamily("Segoe UI")
+        $body.FontSize = 10; $body.FontWeight = [System.Windows.FontWeights]::Medium
+        $body.Foreground = New-Brush $(if ($item.Kind -eq "Link") { $pal.AccentBlue } else { $pal.TextPrimary })
         $body.TextWrapping = [System.Windows.TextWrapping]::Wrap
         $body.TextAlignment = [System.Windows.TextAlignment]::Center
         $body.FlowDirection = if ($previewTxt -match "[\u0590-\u05FF]") { [System.Windows.FlowDirection]::RightToLeft } else { [System.Windows.FlowDirection]::LeftToRight }
-        $body.MaxHeight = 84
-        $body.TextTrimming = [System.Windows.TextTrimming]::CharacterEllipsis
+        $body.MaxHeight = 76; $body.TextTrimming = [System.Windows.TextTrimming]::CharacterEllipsis
         $sp.Children.Add($body) | Out-Null
         $g.Children.Add($sp) | Out-Null
     } else {
@@ -1007,22 +1097,21 @@ function Build-CoverFlowVisual([hashtable]$item) {
         $pill.Background = New-Brush $badgeHex
         $pill.HorizontalAlignment = [System.Windows.HorizontalAlignment]::Center
         $pt = New-Object System.Windows.Controls.TextBlock
-        $pt.Text = $ext; $pt.FontSize = 12; $pt.FontWeight = [System.Windows.FontWeights]::Bold; $pt.Foreground = [System.Windows.Media.Brushes]::White
+        $pt.Text = $ext; $pt.FontSize = 11.5; $pt.FontWeight = [System.Windows.FontWeights]::Bold; $pt.Foreground = [System.Windows.Media.Brushes]::White
         $pill.Child = $pt
 
         $fn = New-Object System.Windows.Controls.TextBlock
-        $fn.Text = $item.FileName; $fn.FontSize = 10; $fn.FontWeight = [System.Windows.FontWeights]::SemiBold
-        $fn.Foreground = New-Brush $pal.TextPrimary; $fn.Margin = [System.Windows.Thickness]::new(0, 8, 0, 0)
+        $fn.Text = $item.FileName; $fn.FontSize = 9.5; $fn.FontWeight = [System.Windows.FontWeights]::SemiBold
+        $fn.Foreground = New-Brush $pal.TextPrimary; $fn.Margin = [System.Windows.Thickness]::new(0, 7, 0, 0)
         $fn.TextWrapping = [System.Windows.TextWrapping]::Wrap; $fn.TextAlignment = [System.Windows.TextAlignment]::Center
-        $fn.MaxHeight = 44; $fn.TextTrimming = [System.Windows.TextTrimming]::CharacterEllipsis
+        $fn.MaxHeight = 40; $fn.TextTrimming = [System.Windows.TextTrimming]::CharacterEllipsis
         $sp.Children.Add($pill) | Out-Null
         $sp.Children.Add($fn) | Out-Null
         $g.Children.Add($sp) | Out-Null
     }
 
-    # Progressive depth dimming scrim
     $dimScrim = New-Object System.Windows.Controls.Border
-    $dimScrim.CornerRadius = [System.Windows.CornerRadius]::new(10.5)
+    $dimScrim.CornerRadius = [System.Windows.CornerRadius]::new(12.5)
     $dimScrim.Background = [System.Windows.Media.Brushes]::Black
     $dimScrim.Opacity = 0.0
     $dimScrim.IsHitTestVisible = $false
@@ -1033,7 +1122,7 @@ function Build-CoverFlowVisual([hashtable]$item) {
 }
 
 # =========================================================================
-# 6. Hero Stage Builder: Crisp Stacked Cover Flow Cards (2+) OR Single Card (1)
+# 6. Hero Stage Builder: Crisp 2.5D Stacked Cards (2+) OR Single Card (1)
 # =========================================================================
 $script:cfItems = [System.Collections.Generic.List[object]]::new()
 $script:activeCfIndex = 0
@@ -1044,12 +1133,12 @@ function Get-CoverFlowPose([int]$offset) {
 
     switch ($abs) {
         0 { return @{ X = 0.0;          Y = 0.0;  Z = 50; Scale = 1.00; Dim = 0.00; CardOpacity = 1.0; Interactive = $true } }
-        1 { return @{ X = $sgn * 74.0;  Y = 3.0;  Z = 40; Scale = 0.87; Dim = 0.28; CardOpacity = 1.0; Interactive = $true } }
-        2 { return @{ X = $sgn * 124.0; Y = 6.0;  Z = 30; Scale = 0.75; Dim = 0.50; CardOpacity = 1.0; Interactive = $true } }
-        3 { return @{ X = $sgn * 160.0; Y = 9.0;  Z = 20; Scale = 0.65; Dim = 0.68; CardOpacity = 0.92; Interactive = $true } }
+        1 { return @{ X = $sgn * 66.0;  Y = 3.0;  Z = 40; Scale = 0.87; Dim = 0.28; CardOpacity = 1.0; Interactive = $true } }
+        2 { return @{ X = $sgn * 112.0; Y = 6.0;  Z = 30; Scale = 0.75; Dim = 0.50; CardOpacity = 1.0; Interactive = $true } }
+        3 { return @{ X = $sgn * 144.0; Y = 9.0;  Z = 20; Scale = 0.65; Dim = 0.68; CardOpacity = 0.90; Interactive = $true } }
         default {
             return @{
-                X = $sgn * 172.0
+                X = $sgn * 154.0
                 Y = 12.0
                 Z = 10
                 Scale = 0.55
@@ -1072,7 +1161,7 @@ function Set-CoverFlowIndex([int]$targetIdx, [switch]$Instant) {
         $cf.BasePose = $pose
         $cf.Border.IsHitTestVisible = $pose.Interactive
         [System.Windows.Controls.Panel]::SetZIndex($cf.Border, $pose.Z)
-        $cf.Border.BorderBrush = New-Brush $(if ($cf.Index -eq $clamped) { $pal.DeckFrameBrush } else { "#45FFFFFF" })
+        $cf.Border.BorderBrush = New-Brush $(if ($cf.Index -eq $clamped) { $pal.DeckFrameBrush } else { "#55FFFFFF" })
 
         if ($Instant) {
             $cf.Scale.ScaleX = $pose.Scale; $cf.Scale.ScaleY = $pose.Scale
@@ -1095,10 +1184,16 @@ function Set-CoverFlowIndex([int]$targetIdx, [switch]$Instant) {
     } else {
         $curItem.FileName
     }
-    if ($disp.Length -gt 28) { $disp = $disp.Substring(0, 26) + "..." }
+    if ($disp.Length -gt 24) { $disp = $disp.Substring(0, 22) + "..." }
     $activeItemLabel.Text = "$disp  ($($clamped + 1)/$($script:cfItems.Count))"
     if ($prevBtn) { $prevBtn.Opacity = if ($clamped -le 0) { 0.35 } else { 1.0 } }
     if ($nextBtn) { $nextBtn.Opacity = if ($clamped -ge ($script:cfItems.Count - 1)) { 0.35 } else { 1.0 } }
+
+    # Sync top step line dynamically with active card position
+    if ($stepLine -and $script:cfItems.Count -gt 1) {
+        $ratio = ($clamped + 1) / [double]$script:cfItems.Count
+        $stepLine.Width = [Math]::Max(20.0, ($stageW - 28) * $ratio)
+    }
 }
 
 function Trigger-CoverCardHover($cf, [bool]$entering) {
@@ -1106,14 +1201,14 @@ function Trigger-CoverCardHover($cf, [bool]$entering) {
     if (-not $pose) { return }
     if ($entering) {
         [System.Windows.Controls.Panel]::SetZIndex($cf.Border, 90)
-        Invoke-EaseAnim $cf.Scale ([System.Windows.Media.ScaleTransform]::ScaleXProperty) 1.05 170
-        Invoke-EaseAnim $cf.Scale ([System.Windows.Media.ScaleTransform]::ScaleYProperty) 1.05 170
+        Invoke-EaseAnim $cf.Scale ([System.Windows.Media.ScaleTransform]::ScaleXProperty) 1.06 170
+        Invoke-EaseAnim $cf.Scale ([System.Windows.Media.ScaleTransform]::ScaleYProperty) 1.06 170
         Invoke-EaseAnim $cf.Trans ([System.Windows.Media.TranslateTransform]::YProperty) -6.0 170
         Invoke-EaseAnim $cf.Dim   ([System.Windows.UIElement]::OpacityProperty) 0.0 150
         $cf.Border.BorderBrush = New-Brush $pal.DeckFrameHover
 
         $nameHint = if ($cf.Item.Kind -eq "Text") { ($cf.Item.TextContent -replace "\r?\n", " ").Trim() } else { $cf.Item.FileName }
-        if ($nameHint.Length -gt 32) { $nameHint = $nameHint.Substring(0, 30) + "..." }
+        if ($nameHint.Length -gt 30) { $nameHint = $nameHint.Substring(0, 28) + "..." }
         $script:StatusLabel.Text = if ($cf.Item.Kind -eq "Text") { $T.HoverText -f $nameHint }
                                    elseif ($cf.Item.Kind -eq "Link") { $T.HoverLink -f $nameHint }
                                    else { $T.HoverItem -f $nameHint }
@@ -1124,15 +1219,15 @@ function Trigger-CoverCardHover($cf, [bool]$entering) {
         Invoke-EaseAnim $cf.Scale ([System.Windows.Media.ScaleTransform]::ScaleYProperty) $pose.Scale 200
         Invoke-EaseAnim $cf.Trans ([System.Windows.Media.TranslateTransform]::YProperty) $pose.Y 200
         Invoke-EaseAnim $cf.Dim   ([System.Windows.UIElement]::OpacityProperty) $pose.Dim 200
-        $cf.Border.BorderBrush = New-Brush $(if ($cf.Index -eq $script:activeCfIndex) { $pal.DeckFrameBrush } else { "#45FFFFFF" })
+        $cf.Border.BorderBrush = New-Brush $(if ($cf.Index -eq $script:activeCfIndex) { $pal.DeckFrameBrush } else { "#55FFFFFF" })
         Restore-StatusDefault
     }
 }
 
 if ($totalCount -gt 1) {
     $stageGrid = New-Object System.Windows.Controls.Grid
-    $stageGrid.Height = 158
-    $stageGrid.Width = 396
+    $stageGrid.Height = 148
+    $stageGrid.Width = $stageW
     $stageGrid.Background = [System.Windows.Media.Brushes]::Transparent
     $stageGrid.ClipToBounds = $false
     $stageGrid.FlowDirection = [System.Windows.FlowDirection]::LeftToRight
@@ -1198,21 +1293,12 @@ if ($totalCount -gt 1) {
 
     $heroHost.Children.Add($stageGrid) | Out-Null
 
-    # Navigation Row & Drawer Toggle Pill
     $carouselNavRow.Visibility = [System.Windows.Visibility]::Visible
     $breakdownLabel.Text = $breakdown
     $breakdownPill.ToolTip = $T.ExpandTip
 
-    $prevBtn.Add_MouseLeftButtonUp({
-        param($s, $e)
-        $e.Handled = $true
-        Set-CoverFlowIndex ($script:activeCfIndex - 1)
-    })
-    $nextBtn.Add_MouseLeftButtonUp({
-        param($s, $e)
-        $e.Handled = $true
-        Set-CoverFlowIndex ($script:activeCfIndex + 1)
-    })
+    $prevBtn.Add_MouseLeftButtonUp({ param($s, $e) $e.Handled = $true; Set-CoverFlowIndex ($script:activeCfIndex - 1) })
+    $nextBtn.Add_MouseLeftButtonUp({ param($s, $e) $e.Handled = $true; Set-CoverFlowIndex ($script:activeCfIndex + 1) })
     $prevBtn.Add_MouseEnter({ $prevBtn.Background = New-Brush $pal.PillHover })
     $prevBtn.Add_MouseLeave({ $prevBtn.Background = New-Brush $pal.PillBg })
     $nextBtn.Add_MouseEnter({ $nextBtn.Background = New-Brush $pal.PillHover })
@@ -1221,7 +1307,6 @@ if ($totalCount -gt 1) {
     $initialIdx = if ($totalCount -ge 3) { [Math]::Min([Math]::Floor($totalCount / 2), 3) } else { 0 }
     Set-CoverFlowIndex $initialIdx -Instant
 } else {
-    # Single Item Hero Showcase (Left-click = Open/Copy, Right-click = Immediate Copy)
     $single = $script:bannerItems[0]
 
     if ($single.Kind -in @("Photo", "Video")) {
@@ -1232,10 +1317,10 @@ if ($totalCount -gt 1) {
         $mediaScale = New-Object System.Windows.Media.ScaleTransform(1.0, 1.0)
         $mediaCard = New-Object System.Windows.Controls.Border
         $mediaCard.Height = 118
-        $mediaCard.CornerRadius = [System.Windows.CornerRadius]::new(14)
+        $mediaCard.CornerRadius = [System.Windows.CornerRadius]::new(18)
         $mediaCard.BorderThickness = [System.Windows.Thickness]::new(1.5)
         $mediaCard.BorderBrush = New-Brush $pal.SurfaceBorder
-        $mediaCard.Background = New-Brush $(if ($isLight) { "#E5EAF2" } else { "#14161A" })
+        $mediaCard.Background = New-Brush $(if ($isLight) { "#88FFFFFF" } else { "#22000000" })
         $mediaCard.Cursor = [System.Windows.Input.Cursors]::Hand
         $mediaCard.ToolTip = $T.RightClickHint
         $mediaCard.RenderTransformOrigin = [System.Windows.Point]::new(0.5, 0.5)
@@ -1244,7 +1329,7 @@ if ($totalCount -gt 1) {
         $mg = New-Object System.Windows.Controls.Grid
         if ($imgSrc) {
             $ibWrap = New-Object System.Windows.Controls.Border
-            $ibWrap.CornerRadius = [System.Windows.CornerRadius]::new(12.5)
+            $ibWrap.CornerRadius = [System.Windows.CornerRadius]::new(16.5)
             $ib = New-Object System.Windows.Media.ImageBrush($imgSrc)
             $ib.Stretch = [System.Windows.Media.Stretch]::UniformToFill
             $ibWrap.Background = $ib
@@ -1274,25 +1359,17 @@ if ($totalCount -gt 1) {
             Invoke-EaseAnim $m.Scale ([System.Windows.Media.ScaleTransform]::ScaleYProperty) 1.0 200
             $s.BorderBrush = New-Brush $pal.SurfaceBorder
         })
-        $mediaCard.Add_MouseLeftButtonUp({
-            param($s, $e)
-            $e.Handled = $true
-            Invoke-SingleItemAction $s.Tag.Item
-        })
-        $mediaCard.Add_PreviewMouseRightButtonUp({
-            param($s, $e)
-            $e.Handled = $true
-            Invoke-RightClickCopyItem $s.Tag.Item $s $pal.SurfaceBorder
-        })
+        $mediaCard.Add_MouseLeftButtonUp({ param($s, $e) $e.Handled = $true; Invoke-SingleItemAction $s.Tag.Item })
+        $mediaCard.Add_PreviewMouseRightButtonUp({ param($s, $e) $e.Handled = $true; Invoke-RightClickCopyItem $s.Tag.Item $s $pal.SurfaceBorder })
 
         $heroHost.Children.Add($mediaCard) | Out-Null
     } elseif ($single.Kind -eq "Text" -or $single.Kind -eq "Link") {
         $textCard = New-Object System.Windows.Controls.Border
-        $textCard.Padding = [System.Windows.Thickness]::new(12, 10, 12, 10)
-        $textCard.CornerRadius = [System.Windows.CornerRadius]::new(13)
+        $textCard.Padding = [System.Windows.Thickness]::new(14, 11, 14, 11)
+        $textCard.CornerRadius = [System.Windows.CornerRadius]::new(18)
         $textCard.Background = New-Brush $pal.SurfaceGlass
         $textCard.BorderBrush = New-Brush $pal.SurfaceBorder
-        $textCard.BorderThickness = [System.Windows.Thickness]::new(1.5)
+        $textCard.BorderThickness = [System.Windows.Thickness]::new(1.4)
         $textCard.Cursor = [System.Windows.Input.Cursors]::Hand
         $textCard.ToolTip = $T.RightClickHint
 
@@ -1305,41 +1382,33 @@ if ($totalCount -gt 1) {
         $tb.Text = $rawDisplay
         $tb.FontFamily = New-Object System.Windows.Media.FontFamily("Segoe UI")
         $tb.FontSize = 12.5
-        $tb.Foreground = New-Brush $(if ($single.Kind -eq "Link") { $pal.CopyText } else { $pal.TextPrimary })
+        $tb.Foreground = New-Brush $(if ($single.Kind -eq "Link") { $pal.AccentBlue } else { $pal.TextPrimary })
         $tb.FlowDirection = if ($rawDisplay -match "[\u0590-\u05FF]") { [System.Windows.FlowDirection]::RightToLeft } else { [System.Windows.FlowDirection]::LeftToRight }
         $tb.TextWrapping = [System.Windows.TextWrapping]::Wrap
         $sv.Content = $tb
         $textCard.Child = $sv
 
         $textCard.Tag = $single
-        $textCard.Add_MouseLeftButtonUp({
-            param($s, $e)
-            $e.Handled = $true
-            Invoke-SingleItemAction $s.Tag -visualBorder $s -restoreBorderHex $pal.SurfaceBorder
-        })
-        $textCard.Add_PreviewMouseRightButtonUp({
-            param($s, $e)
-            $e.Handled = $true
-            Invoke-RightClickCopyItem $s.Tag $s $pal.SurfaceBorder
-        })
+        $textCard.Add_MouseLeftButtonUp({ param($s, $e) $e.Handled = $true; Invoke-SingleItemAction $s.Tag -visualBorder $s -restoreBorderHex $pal.SurfaceBorder })
+        $textCard.Add_PreviewMouseRightButtonUp({ param($s, $e) $e.Handled = $true; Invoke-RightClickCopyItem $s.Tag $s $pal.SurfaceBorder })
 
         $heroHost.Children.Add($textCard) | Out-Null
     } else {
         $imgSrc = if ($single.ThumbnailPath) { Load-SafeBitmapImage $single.ThumbnailPath 340 } else { $null }
         $fileCard = New-Object System.Windows.Controls.Border
-        $fileCard.Padding = [System.Windows.Thickness]::new(12, 10, 12, 10)
-        $fileCard.CornerRadius = [System.Windows.CornerRadius]::new(13)
+        $fileCard.Padding = [System.Windows.Thickness]::new(13, 11, 13, 11)
+        $fileCard.CornerRadius = [System.Windows.CornerRadius]::new(18)
         $fileCard.Background = New-Brush $pal.SurfaceGlass
         $fileCard.BorderBrush = New-Brush $pal.SurfaceBorder
-        $fileCard.BorderThickness = [System.Windows.Thickness]::new(1.5)
+        $fileCard.BorderThickness = [System.Windows.Thickness]::new(1.4)
         $fileCard.Cursor = [System.Windows.Input.Cursors]::Hand
         $fileCard.ToolTip = $T.RightClickHint
 
         $dp = New-Object System.Windows.Controls.DockPanel
         if ($imgSrc) {
             $thumbWrap = New-Object System.Windows.Controls.Border
-            $thumbWrap.Width = 48; $thumbWrap.Height = 48
-            $thumbWrap.CornerRadius = [System.Windows.CornerRadius]::new(8)
+            $thumbWrap.Width = 46; $thumbWrap.Height = 46
+            $thumbWrap.CornerRadius = [System.Windows.CornerRadius]::new(10)
             $thumbWrap.Margin = [System.Windows.Thickness]::new(0, 0, 10, 0)
             $ib = New-Object System.Windows.Media.ImageBrush($imgSrc)
             $ib.Stretch = [System.Windows.Media.Stretch]::UniformToFill
@@ -1351,14 +1420,14 @@ if ($totalCount -gt 1) {
             if (-not $ext) { $ext = "FILE" }
             if ($ext.Length -gt 4) { $ext = $ext.Substring(0, 4) }
             $badge = New-Object System.Windows.Controls.Border
-            $badge.Width = 44; $badge.Height = 44
-            $badge.CornerRadius = [System.Windows.CornerRadius]::new(10)
-            $badge.Background = New-Brush "#260A84FF"
-            $badge.BorderBrush = New-Brush "#500A84FF"
+            $badge.Width = 42; $badge.Height = 42
+            $badge.CornerRadius = [System.Windows.CornerRadius]::new(11)
+            $badge.Background = New-Brush $pal.CopyBg
+            $badge.BorderBrush = New-Brush $pal.CopyBorder
             $badge.BorderThickness = [System.Windows.Thickness]::new(1)
             $badge.Margin = [System.Windows.Thickness]::new(0, 0, 10, 0)
             $bt = New-Object System.Windows.Controls.TextBlock
-            $bt.Text = $ext; $bt.FontWeight = [System.Windows.FontWeights]::Bold; $bt.FontSize = 11; $bt.Foreground = New-Brush $pal.CopyText
+            $bt.Text = $ext; $bt.FontWeight = [System.Windows.FontWeights]::Bold; $bt.FontSize = 11; $bt.Foreground = New-Brush $pal.TextPrimary
             $bt.HorizontalAlignment = [System.Windows.HorizontalAlignment]::Center; $bt.VerticalAlignment = [System.Windows.VerticalAlignment]::Center
             $badge.Child = $bt
             [System.Windows.Controls.DockPanel]::SetDock($badge, [System.Windows.Controls.Dock]::Left)
@@ -1378,28 +1447,20 @@ if ($totalCount -gt 1) {
         $fileCard.Child = $dp
 
         $fileCard.Tag = $single
-        $fileCard.Add_MouseLeftButtonUp({
-            param($s, $e)
-            $e.Handled = $true
-            Invoke-SingleItemAction $s.Tag
-        })
-        $fileCard.Add_PreviewMouseRightButtonUp({
-            param($s, $e)
-            $e.Handled = $true
-            Invoke-RightClickCopyItem $s.Tag $s $pal.SurfaceBorder
-        })
+        $fileCard.Add_MouseLeftButtonUp({ param($s, $e) $e.Handled = $true; Invoke-SingleItemAction $s.Tag })
+        $fileCard.Add_PreviewMouseRightButtonUp({ param($s, $e) $e.Handled = $true; Invoke-RightClickCopyItem $s.Tag $s $pal.SurfaceBorder })
 
         $heroHost.Children.Add($fileCard) | Out-Null
     }
 }
 
 # =========================================================================
-# 7. Populate Collapsible Drawer Rows (Each supports Left Open & Right Copy)
+# 7. Populate Collapsible Drawer Rows (Left Open & Right-Click Copy)
 # =========================================================================
 if ($totalCount -gt 1) {
     foreach ($rowItem in $script:bannerItems) {
         $rBorder = New-Object System.Windows.Controls.Border
-        $rBorder.CornerRadius = [System.Windows.CornerRadius]::new(8)
+        $rBorder.CornerRadius = [System.Windows.CornerRadius]::new(10)
         $rBorder.Padding = [System.Windows.Thickness]::new(7, 5, 7, 5)
         $rBorder.Margin = [System.Windows.Thickness]::new(0, 1.5, 0, 1.5)
         $rBorder.Background = [System.Windows.Media.Brushes]::Transparent
@@ -1417,7 +1478,7 @@ if ($totalCount -gt 1) {
 
         $rThumb = New-Object System.Windows.Controls.Border
         $rThumb.Width = 26; $rThumb.Height = 26
-        $rThumb.CornerRadius = [System.Windows.CornerRadius]::new(6)
+        $rThumb.CornerRadius = [System.Windows.CornerRadius]::new(7)
         $rThumb.Margin = [System.Windows.Thickness]::new(0, 0, 8, 0)
         $thumbBmp = if ($rowItem.ThumbnailPath) { Load-SafeBitmapImage $rowItem.ThumbnailPath 80 }
                     elseif ($rowItem.Kind -eq "Photo" -and $rowItem.FilePath) { Load-SafeBitmapImage $rowItem.FilePath 80 }
@@ -1443,8 +1504,8 @@ if ($totalCount -gt 1) {
         [System.Windows.Controls.DockPanel]::SetDock($rActions, [System.Windows.Controls.Dock]::Right)
 
         $miniCopyBtn = New-Object System.Windows.Controls.Border
-        $miniCopyBtn.CornerRadius = [System.Windows.CornerRadius]::new(6)
-        $miniCopyBtn.Padding = [System.Windows.Thickness]::new(7, 3, 7, 3)
+        $miniCopyBtn.CornerRadius = [System.Windows.CornerRadius]::new(8)
+        $miniCopyBtn.Padding = [System.Windows.Thickness]::new(8, 3, 8, 3)
         $miniCopyBtn.Background = New-Brush $pal.CopyBg
         $miniCopyBtn.BorderBrush = New-Brush $pal.CopyBorder
         $miniCopyBtn.BorderThickness = [System.Windows.Thickness]::new(1)
@@ -1468,8 +1529,8 @@ if ($totalCount -gt 1) {
 
         if ($rowItem.Kind -ne "Text" -or $rowItem.FilePath) {
             $miniOpenBtn = New-Object System.Windows.Controls.Border
-            $miniOpenBtn.CornerRadius = [System.Windows.CornerRadius]::new(6)
-            $miniOpenBtn.Padding = [System.Windows.Thickness]::new(7, 3, 7, 3)
+            $miniOpenBtn.CornerRadius = [System.Windows.CornerRadius]::new(8)
+            $miniOpenBtn.Padding = [System.Windows.Thickness]::new(8, 3, 8, 3)
             $miniOpenBtn.Margin = [System.Windows.Thickness]::new(5, 0, 0, 0)
             $miniOpenBtn.Background = New-Brush $pal.PillBg
             $miniOpenBtn.Cursor = [System.Windows.Input.Cursors]::Hand
@@ -1534,13 +1595,13 @@ if ($totalCount -gt 1) {
 }
 
 # =========================================================================
-# 8. Action Pill Buttons (Copy | Save As... | Open / Open All)
+# 8. Frosted Halo Bottom Controls: Pill Buttons + High-Contrast Round Open Orb
 # =========================================================================
-function New-ActionPill([string]$text, [string]$bgHex, [string]$hoverHex, [string]$borderHex, [string]$fgHex, [bool]$hasMargin = $true) {
+function New-FrostedPill([string]$text, [string]$bgHex, [string]$hoverHex, [string]$borderHex, [string]$fgHex, [bool]$hasMargin = $true) {
     $btn = New-Object System.Windows.Controls.Border
-    $btn.Height = 32
-    $btn.Padding = [System.Windows.Thickness]::new(14, 0, 14, 0)
-    $btn.CornerRadius = [System.Windows.CornerRadius]::new(12)
+    $btn.Height = 36
+    $btn.Padding = [System.Windows.Thickness]::new(16, 0, 16, 0)
+    $btn.CornerRadius = [System.Windows.CornerRadius]::new(18)
     $btn.Background = New-Brush $bgHex
     $btn.BorderBrush = New-Brush $borderHex
     $btn.BorderThickness = [System.Windows.Thickness]::new(1)
@@ -1557,21 +1618,14 @@ function New-ActionPill([string]$text, [string]$bgHex, [string]$hoverHex, [strin
     $btn.Child = $tb
 
     $btn.Tag = @{ Bg = $bgHex; Hover = $hoverHex; Flashed = $false }
-    $btn.Add_MouseEnter({
-        param($s, $e)
-        if (-not $s.Tag.Flashed) { $s.Background = New-Brush $s.Tag.Hover }
-    })
-    $btn.Add_MouseLeave({
-        param($s, $e)
-        if (-not $s.Tag.Flashed) { $s.Background = New-Brush $s.Tag.Bg }
-    })
+    $btn.Add_MouseEnter({ param($s, $e) if (-not $s.Tag.Flashed) { $s.Background = New-Brush $s.Tag.Hover } })
+    $btn.Add_MouseLeave({ param($s, $e) if (-not $s.Tag.Flashed) { $s.Background = New-Brush $s.Tag.Bg } })
 
     return @{ Border = $btn; Text = $tb; Bg = $bgHex; BorderHex = $borderHex; Fg = $fgHex }
 }
 
 $copyBtnLabel = if ($totalCount -eq 1 -and $script:bannerItems[0].Kind -eq "Text") { $T.CopyText } else { $T.Copy }
-$hasTrailingButtons = ($diskFiles.Count -gt 0 -or $linkItems.Count -gt 0)
-$copyMeta = New-ActionPill $copyBtnLabel $pal.CopyBg $pal.CopyHover $pal.CopyBorder $pal.CopyText $hasTrailingButtons
+$copyMeta = New-FrostedPill $copyBtnLabel $pal.CopyBg $pal.CopyHover $pal.CopyBorder $pal.CopyText ($diskFiles.Count -gt 0)
 $script:CopyBtnMeta = $copyMeta
 $copyMeta.Border.Add_MouseLeftButtonUp({
     param($s, $e)
@@ -1585,7 +1639,7 @@ $copyMeta.Border.Add_MouseLeftButtonUp({
 $actionRow.Children.Add($copyMeta.Border) | Out-Null
 
 if ($diskFiles.Count -gt 0) {
-    $saveMeta = New-ActionPill $T.SaveAs $pal.SaveBg $pal.SaveHover $pal.SaveBorder $pal.SaveText $true
+    $saveMeta = New-FrostedPill $T.SaveAs $pal.PillBg $pal.PillHover $pal.PillBorder $pal.PillText $false
     $saveMeta.Border.Add_MouseLeftButtonUp({
         param($s, $e)
         $e.Handled = $true
@@ -1601,7 +1655,7 @@ if ($diskFiles.Count -gt 0) {
                 $sfd.Filter = $T.AllFiles
                 if ($sfd.ShowDialog($topForm) -eq [System.Windows.Forms.DialogResult]::OK) {
                     Copy-Item -LiteralPath $targetFile -Destination $sfd.FileName -Force
-                    Flash-ButtonSuccess $saveMeta.Border $saveMeta.Text $T.Saved $T.SaveAs $pal.SaveBg $pal.SaveBorder $pal.SaveText
+                    Flash-ButtonSuccess $saveMeta.Border $saveMeta.Text $T.Saved $T.SaveAs $pal.PillBg $pal.PillBorder $pal.PillText
                 }
             } else {
                 $fbd = New-Object System.Windows.Forms.FolderBrowserDialog
@@ -1611,7 +1665,7 @@ if ($diskFiles.Count -gt 0) {
                         $dest = Join-Path $fbd.SelectedPath ([System.IO.Path]::GetFileName($df.FilePath))
                         Copy-Item -LiteralPath $df.FilePath -Destination $dest -Force
                     }
-                    Flash-ButtonSuccess $saveMeta.Border $saveMeta.Text $T.Saved $T.SaveAs $pal.SaveBg $pal.SaveBorder $pal.SaveText
+                    Flash-ButtonSuccess $saveMeta.Border $saveMeta.Text $T.Saved $T.SaveAs $pal.PillBg $pal.PillBorder $pal.PillText
                 }
             }
         } catch {}
@@ -1620,16 +1674,43 @@ if ($diskFiles.Count -gt 0) {
     $actionRow.Children.Add($saveMeta.Border) | Out-Null
 }
 
+# Round High-Contrast Action Orb (White in Dark mode, Slate in Light mode) — Signature Proposal 3!
 if ($diskFiles.Count -gt 0 -or $linkItems.Count -gt 0) {
-    $openLabel = if ($diskFiles.Count -gt 1) {
-        $T.OpenAll
-    } elseif ($diskFiles.Count -eq 1) {
-        $T.Open
-    } else {
-        $T.OpenLink
-    }
-    $openMeta = New-ActionPill $openLabel $pal.OpenBg $pal.OpenHover $pal.OpenBg $pal.OpenText $false
-    $openMeta.Border.Add_MouseLeftButtonUp({
+    $orbBtn = New-Object System.Windows.Controls.Border
+    $orbBtn.Width = 40; $orbBtn.Height = 40
+    $orbBtn.CornerRadius = [System.Windows.CornerRadius]::new(20)
+    $orbBtn.Background = New-Brush $pal.OrbActionBg
+    $orbBtn.Cursor = [System.Windows.Input.Cursors]::Hand
+    $orbBtn.ToolTip = if ($diskFiles.Count -gt 1) { $T.OpenAllTip } elseif ($diskFiles.Count -eq 1) { $T.OpenTip } else { $T.OpenLinkTip }
+
+    $orbScale = New-Object System.Windows.Media.ScaleTransform(1.0, 1.0)
+    $orbBtn.RenderTransformOrigin = [System.Windows.Point]::new(0.5, 0.5)
+    $orbBtn.RenderTransform = $orbScale
+
+    $orbIcon = New-Object System.Windows.Shapes.Path
+    $orbIcon.Width = 14; $orbIcon.Height = 14; $orbIcon.Stretch = [System.Windows.Media.Stretch]::Uniform
+    $orbIcon.Stroke = New-Brush $pal.OrbActionFg
+    $orbIcon.StrokeThickness = 2.0
+    $orbIcon.StrokeStartLineCap = [System.Windows.Media.PenLineCap]::Round
+    $orbIcon.StrokeEndLineCap   = [System.Windows.Media.PenLineCap]::Round
+    # Crisp Diagonal Open Arrow (↗)
+    $orbIcon.Data = [System.Windows.Media.Geometry]::Parse("M 2,12 L 12,2 M 5,2 L 12,2 L 12,9")
+    $orbBtn.Child = $orbIcon
+
+    $orbBtn.Tag = $orbScale
+    $orbBtn.Add_MouseEnter({
+        param($s, $e)
+        $s.Background = New-Brush $pal.OrbActionHover
+        Invoke-EaseAnim $s.Tag ([System.Windows.Media.ScaleTransform]::ScaleXProperty) 1.07 160
+        Invoke-EaseAnim $s.Tag ([System.Windows.Media.ScaleTransform]::ScaleYProperty) 1.07 160
+    })
+    $orbBtn.Add_MouseLeave({
+        param($s, $e)
+        $s.Background = New-Brush $pal.OrbActionBg
+        Invoke-EaseAnim $s.Tag ([System.Windows.Media.ScaleTransform]::ScaleXProperty) 1.0 180
+        Invoke-EaseAnim $s.Tag ([System.Windows.Media.ScaleTransform]::ScaleYProperty) 1.0 180
+    })
+    $orbBtn.Add_MouseLeftButtonUp({
         param($s, $e)
         $e.Handled = $true
         if ($diskFiles.Count -gt 1) {
@@ -1644,19 +1725,15 @@ if ($diskFiles.Count -gt 0 -or $linkItems.Count -gt 0) {
         }
         Invoke-CloseBanner
     })
-    $actionRow.Children.Add($openMeta.Border) | Out-Null
+    $openOrbWrap.Child = $orbBtn
 }
 
 # =========================================================================
 # 9. Window Events, Entrance Animation & Auto-Close Timer
 # =========================================================================
 $closeBtn.Add_MouseEnter({ $closeBtn.Background = New-Brush $pal.CloseHover })
-$closeBtn.Add_MouseLeave({ $closeBtn.Background = [System.Windows.Media.Brushes]::Transparent })
-$closeBtn.Add_MouseLeftButtonUp({
-    param($s, $e)
-    $e.Handled = $true
-    Invoke-CloseBanner
-})
+$closeBtn.Add_MouseLeave({ $closeBtn.Background = New-Brush $pal.CloseBg })
+$closeBtn.Add_MouseLeftButtonUp({ param($s, $e) $e.Handled = $true; Invoke-CloseBanner })
 
 $window.Add_MouseEnter({ Pause-AutoClose })
 $window.Add_MouseLeave({ Resume-AutoClose })
@@ -1681,13 +1758,16 @@ $window.Add_Loaded({
     Invoke-EaseAnim $cardSlide ([System.Windows.Media.TranslateTransform]::YProperty) 0.0 260
 
     $trackActual = if ($progressTrack) { $progressTrack.ActualWidth } else { 0 }
-    if ($trackActual -le 100) { $trackActual = [double]$trackW }
+    if ($trackActual -le 100) { $trackActual = [double]($stageW - 8) }
     $progressFill.Width = $trackActual
 
     $script:countdownTimer = New-Object System.Windows.Threading.DispatcherTimer
     $script:countdownTimer.Interval = [TimeSpan]::FromMilliseconds(250)
     $script:countdownTimer.Add_Tick({
         $script:countdownSecondsLeft -= 0.25
+        if ($timerSecLabel) {
+            $timerSecLabel.Text = ([Math]::Max(0, [int][Math]::Ceiling($script:countdownSecondsLeft))).ToString() + "s"
+        }
         if ($script:countdownSecondsLeft -le 0) {
             Invoke-CloseBanner
         }
